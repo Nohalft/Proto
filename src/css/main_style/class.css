@@ -1,0 +1,113 @@
+.link-1 {
+    background-color: rgb(200, 200, 200);
+    border: 1px solid gray;
+    text-decoration: none;
+    border-radius:   15px;
+    height:  20px;
+    padding: 10px;
+    margin:  10px;
+}
+
+.bg-color-wh {
+    background-color: rgb(255,255,255) !important;
+}
+
+.bg-color-lg {
+    background-color: rgb(244, 244, 244) !important;
+}
+
+.bg-color-mg {
+    background-color: rgb(200, 200, 200); !important;
+}
+
+.bg-color-dg {
+    background-color: rgb(170 170 170); !important;
+}
+
+.bg-color-bu {
+    background-color: rgb(0, 139, 168) !important;
+}
+
+.txt-center {
+    text-align: center !important;
+}
+
+.txt-left {
+    text-align: left !important;
+}
+
+.txt-right {
+    text-align: right !important;
+}
+
+.txt-color-wh {
+    color: rgb(255, 255, 255) !important;
+}
+
+.txt-color-bk {
+    color: rgb(0, 0, 0) !important;
+}
+
+.d-flex {
+    display: flex;
+}
+
+.flex-1 {
+    flex: 1;
+}
+
+.flex-center {
+    justify-content: center;
+}
+
+.flex-right {
+    justify-content: right;
+}
+
+.flex-left {
+    justify-content: left;
+}
+
+.flex-column {
+    flex-direction: column;
+}
+
+.flex-row {
+    flex-direction: row;
+}
+
+.placeholder {
+    padding: 0.5%;
+}
+
+.vertical-placeholder {
+    padding-left: 1%;
+    padding-right: 1%;
+}
+
+.horizontal-placeholder {
+    padding-bottom: 1%;
+    padding-top: 1%;
+}
+
+.margin-0 {
+    margin: 0;
+}
+
+.display {
+    width:  73%  !important;
+    height: 100% !important;
+}
+
+.sub-display {
+    border: 1px solid gray;
+    border-radius: 25px;
+    margin: 10px;
+    padding: 5px;
+}
+
+.img-display {
+    border: 1px solid gray;
+    border-radius: 25px;
+    margin: 10px;
+}

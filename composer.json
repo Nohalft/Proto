@@ -1,0 +1,16 @@
+{
+    "name": "ewan.weber/s301-gestion-scientifique",
+    "description": "whtvr",
+    "autoload": {
+        "psr-4": {
+            "EwanWeber\\S301GestionScientifique\\": "src/"
+        }
+    },
+    "require": {
+        "ext-pdo": "*",
+      "ext-intl": "*"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^13.4"
+    }
+}

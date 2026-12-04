@@ -20,6 +20,7 @@ if (($_SERVER["REQUEST_METHOD"]??"") == "POST") {
     $username = trim($_POST["username"]??"");
     $password = trim($_POST["password"]??"");
 
+    // Le mdp hasher de l’utilisateur.
     $hashedPassword = prepareAndExecute($bdd, "SELECT mdp FROM fichepersonnel WHERE utilisateur = ?", [$username])->fetchColumn();
 
     if ($username && $password && $hashedPassword) {

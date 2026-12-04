@@ -1,54 +1,19 @@
 <?php
 session_start();
-require "../utils/bdd_connect.php"; require "../utils/user_utils.php"; require "../utils/state_utils.php";
+require "../utils/bdd_connect.php"; require "../utils/user_utils.php";
 /** @var $bdd PDO */
-//Page state for loading
-$state_default = 0;
-$state_EmptyInputFormat = 1;//Un champ non renseigné dans le formulaire
-$state_success = 4;//L'activité est déclaré et ajouter dans la base de données
-$state_duplicateIssue = 2;//L'activité génère un doublon
 $username = $_SESSION["username"];
-$pageState = $state_default;
 
-
+// Liste des nom de structure rattachée à l'utilisateur.
 $liste_groupe = prepareAndExecute($bdd,
         "SELECT s.nom
                         FROM structure as s
                         JOIN rattachement as r ON r.structure = s.idstructure 
                         WHERE r.utilisateur = :user", [$username])->fetchAll(PDO::FETCH_COLUMN);
 
-$list_categories = $bdd->query("SELECT DISTINCT categorie FROM Catalogue")->fetchAll(PDO::FETCH_ASSOC);
-if(isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST"){
-    if (isset($_POST["type_activite"])) {//Le type d'activité n'a pas été renseigner
-        $type_activite = trim($_POST["type_activite"]);
-        if ($type_activite == "") {
-            $pageState = $state_EmptyInputFormat;
-        }
-    }
-    if (isset($_POST["nom_groupe"])) {
-        $nom_groupe = trim($_POST["nom_groupe"]);
-        if ($nom_groupe == "") {//Le nom du groupe n'a pas été renseigner
-            $pageState = $state_EmptyInputFormat;
-        }
-    }
-    if (isset($_POST["nom_activite"])) {//Le nom de l'activité n'a pas été renseigner
-        $nom_activite = trim($_POST["nom_activite"]);
-        if ($nom_activite == "") {
-            $pageState = $state_EmptyInputFormat;
-        }
-    }
-    if ($pageState == $state_default) {//Tous les champs ont été rensignés
-        $activite = prepareAndExecute($bdd, "SELECT activite.nomactivite, str.nom, cat.nomtype FROM activite
-        JOIN catalogue cat ON activite.type   = cat.idcatalogue JOIN activiteutilisateur au ON activite.idactivite = au.idactivite
-        JOIN fichepersonnel fp ON fp.utilisateur = au.utilisateur
-        JOIN rattachement rat ON fp.utilisateur = rat.utilisateur JOIN structure str ON rat.structure = str.idstructure
-        WHERE activite.nomactivite = ? and str.nom = ? and cat.nomtype = ?;", [$nom_activite, $nom_groupe, $type_activite]);
-        $ligne_res = $activite->fetch();
-        if($ligne_res){//On vérifie si l'activité à déclarer ne figure pas déjà dans la bdd
-            $pageState = $state_duplicateIssue;
-        }
-    }
-}
+// Liste des noms de catégorie.
+$list_categories = $bdd->query("SELECT DISTINCT nom FROM Categorie")->fetchAll(PDO::FETCH_ASSOC);
+
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -72,17 +37,10 @@ if(isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST"){
             <nav id="side-menu" class="bg-color-lg d-flex flex-left flex-column">
                 <h2 class="txt-center">Navigation</h2>
 
+                <a class='link-1 txt-color-bk' href='research_activity.php'>Chercher une activité</a>
                 <a class='link-1 txt-color-bk' href='modify_activity.php'>Modifier une activité</a>
 
                 <h2 class="txt-center">Informations</h2>
-
-                <?php
-                if ($pageState == $state_EmptyInputFormat) {
-                    echo "<p>Champ invalide</p>";
-                }
-                elseif ($pageState == $state_duplicateIssue) echo "<p>Activité déjà déclarée</p>";
-                elseif ($pageState == $state_success) echo "<p> Activité déclarée! </p>";
-                ?>
             </nav>
 
             <div class="vertical-placeholder"></div>
@@ -115,11 +73,12 @@ if(isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST"){
                                     <select name="type_activite">
                                         <option value="">-- Choisissez une option --</option>
                                         <?php foreach ($list_categories as $cat) {?>
-                                            <optgroup label=<?= htmlspecialchars($cat["categorie"])?>>
+                                            <optgroup label=<?= htmlspecialchars($cat["nom"])?>>
                                                 <?php
-                                                $list_types = prepareAndExecute($bdd, "SELECT DISTINCT nomtype FROM Catalogue WHERE categorie = ?", [$cat["categorie"]])->fetchAll();
+                                                // Cherche tous les types associés à une catégorie.
+                                                $list_types = prepareAndExecute($bdd, "SELECT DISTINCT t.nom FROM Type t JOIN Catalogue cata USING (idType) JOIN Categorie cat ON cat.idCategorie = cata.idCategorie WHERE cat.nom = ?", [$cat["nom"]])->fetchAll();
                                                 foreach ($list_types as $type) {?>
-                                                <option value="<?= htmlspecialchars($type["nomtype"])?>"><?= htmlspecialchars($type["nomtype"])?></option>
+                                                <option value="<?= htmlspecialchars($type["nom"])?>"><?= htmlspecialchars($type["nom"])?></option>
                                                 <?php }?>
                                             </optgroup>
                                         <?php }?>

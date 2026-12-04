@@ -10,6 +10,8 @@ if (!hasPermission($bdd, $_SESSION["username"], 301)) {
     header("Location: ../index.php");
     exit;
 }
+
+// L’identifiant de l’utilisateur, son nom et son prenom.
 $users = $bdd->query("SELECT utilisateur, nom, prenom FROM fichepersonnel")->fetchAll();
 $selected = $_COOKIE["user_select"]??"";
 if (($_SERVER["REQUEST_METHOD"]??"") == "GET") {

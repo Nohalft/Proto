@@ -21,8 +21,11 @@ try {
 }
 $GLOBALS['bdd'] = $bdd;
 
-function prepareAndExecute(PDO $bdd, $query, $params): PDOStatement
+function prepareAndExecute(PDO $bdd, $query, $params = []): false|PDOStatement
 {
+    if (!$params) {
+        return $bdd->query($query);
+    }
     $prepare = $bdd->prepare($query);
     $prepare->execute($params);
     return $prepare;

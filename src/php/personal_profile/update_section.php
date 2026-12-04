@@ -10,7 +10,7 @@ require_once "../utils/user_utils.php";
 require_once "../utils/update_utils.php";
 
 #[NoReturn]
-function gotBack(string $viewing = ""):void
+function getBack(string $viewing = ""):void
 {
     $hash = $_POST["hash"]??"";
     header("Location: ./view.php" . ($viewing ? "?viewing=".$viewing : "") . ($hash ? "#".$hash : ""));
@@ -30,13 +30,13 @@ if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST") {
     }
 
     if (isset($_POST["cancel"])) {
-        gotBack($viewing);
+        getBack($viewing);
     }
-}else gotBack();
+}else getBack();
 
 //If a crucial data is not present, get out
 if (!$section || !$viewing) {
-    gotBack($viewing);
+    getBack($viewing);
 }
 
 $username = $_SESSION["username"];
@@ -64,22 +64,22 @@ else if ($section === "access") {
     if (hasPermission($bdd, $username, 201)) {
         $status = $_POST["statut"]??"";
         if ($status && $status != getUserStatusId($bdd, $viewing)) {
-            updateUserStatus($bdd, $viewing, $status);
+            updateUserStatus($bdd, $username, $viewing, $status);
         }
-        $oldQuota = getUserQuotite($bdd, $viewing);
+        $oldQuota = getUserQuota($bdd, $viewing);
         $quota = (int) $_POST["quota"]??$oldQuota;
         if ($quota != $oldQuota) {
-            updateUserQuotite($bdd, $viewing, $quota);
+            updateUserQuota($bdd, $username, $viewing, $quota);
         }
     }
 
     //Can he modify roles ? no ? then GET OUT !
-    if (!hasPermission($bdd, $username, 202)) gotBack($viewing);
+    if (!hasPermission($bdd, $username, 202)) getBack($viewing);
 
     //Get wanted roles and current roles
     $roles = $_POST["role"]??[];
     if (!$roles) {
-        gotBack($viewing);
+        getBack($viewing);
     }
     $oldRoles = getUserRolesId($bdd, $viewing);
 
@@ -94,12 +94,12 @@ else if ($section === "access") {
 
     //Updating roles
     foreach ($oldRoles as $r) {
-        stopUserRole($bdd, $viewing, $r);
+        removeUserRole($bdd, $username, $viewing, $r);
         //Keeping old for safety
         //prepareAndExecute($bdd, "DELETE FROM historique WHERE utilisateur = :user AND typeattribut = 'role' AND idattribut = :role AND date_fin IS NULL;", ["role"=>(int)$r, "user"=>$viewing]);
     }
     foreach ($newRoles as $r) {
-        addUserRole($bdd, $viewing, $r);
+        addUserRole($bdd, $username, $viewing, $r);
         //Keeping old for safety
         //prepareAndExecute($bdd, "INSERT INTO historique (idattribut, typeattribut, utilisateur, date_debut, date_fin) VALUES (:role, 'role', :user, current_date, NULL);", ["role"=>(int)$r, "user"=>$viewing]);
     }
@@ -111,4 +111,4 @@ else if ($section === "state") {
     }
 }
 
-gotBack($viewing);
+getBack($viewing);

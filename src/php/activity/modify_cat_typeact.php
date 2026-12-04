@@ -4,8 +4,7 @@
  *3- Exécution de l'UPDATE selon les couples renseignés via prepareAndExecute, sinon $state_DupplicatIssue
  */
 session_start();
-require "../utils/bdd_connect.php"; require "../utils/state_utils.php";
-require "../utils/user_utils.php";  require "../utils/update_utils.php";
+require "../utils/bdd_connect.php"; require "../utils/user_utils.php"; require "../utils/update_utils.php";
 /** @var $bdd PDO */
 
 
@@ -57,8 +56,9 @@ if(isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST"){
             $pageState = $state_DupplicatIssue;
         }
         else{
+            // Met à jour le nom de la catégorie.
             prepareAndExecute(
-                    $bdd,
+                    $bdd, // TODO: corriger système de typage
                     "UPDATE Catalogue SET categorie = :nouvelle WHERE categorie = :ancienne",
                     [':nouvelle' => $nouvelle_categorie, ':ancienne' => $categorie]
             );
@@ -69,8 +69,9 @@ if(isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST"){
             $pageState = $state_DupplicatIssue;
         }
         else{
+            // Met à jour le nom du type.
             prepareAndExecute(
-                    $bdd,
+                    $bdd, // TODO: corriger système de typage
                     "UPDATE Catalogue SET nomType = :nouveau WHERE nomType = :ancien AND categorie = :categorie_fortype",
                     [':nouveau' => $nouveau_type_activite, ':ancien' => $type_activite, ':categorie_fortype' => $categorie_fortype]
             );
@@ -81,7 +82,8 @@ if(isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST"){
     }
 }
 
-// Chargé APRÈS le traitement du POST pour afficher les noms à jour
+// Liste des noms de catégorie.
+// TODO: corriger système de typage
 $list_categories = $bdd->query("SELECT DISTINCT categorie FROM Catalogue")->fetchAll(PDO::FETCH_ASSOC);
 
 
@@ -183,6 +185,8 @@ $list_categories = $bdd->query("SELECT DISTINCT categorie FROM Catalogue")->fetc
                                         <select name="type_activite" required>
                                             <option value=""> -- Choisissez le type d'activité --</option>
                                             <?php
+                                            // Cherche tous les types associés à une catégorie.
+                                            // TODO: corriger système de typage
                                             $list_types = prepareAndExecute($bdd, "SELECT DISTINCT nomtype FROM Catalogue WHERE categorie = :cat", [':cat' => $categorie_fortype])->fetchAll(PDO::FETCH_ASSOC);
                                             foreach ($list_types as $type) { ?>
                                                 <option value="<?= htmlspecialchars($type['nomtype']) ?>">

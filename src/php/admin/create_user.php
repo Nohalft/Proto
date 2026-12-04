@@ -39,7 +39,11 @@ if (($_SERVER["REQUEST_METHOD"]??"") === "POST") {
         //Save id as firstname.lastnameX where X is a number from 2 to positive integer limit if the user id already exist
         while (true) {
             try {
-                prepareAndExecute($bdd, "INSERT INTO fichepersonnel (utilisateur, mdp, nom, prenom, actif) VALUES (:id, :mdp, :ln, :fn, FALSE);", ["id"=>$actualId, "mdp"=>$hash, "ln"=>$lastname, "fn"=>$firstname]);
+                // Création d’un utilisateur.
+                prepareAndExecute($bdd,
+                            "INSERT INTO fichepersonnel (utilisateur, mdp, nom, prenom, actif)
+                                   VALUES (:id, :mdp, :ln, :fn, FALSE);",
+                                  ["id"=>$actualId, "mdp"=>$hash, "ln"=>$lastname, "fn"=>$firstname]);
                 $_SESSION["creation_id"] = $actualId;
                 $_SESSION["creation_pw"] = $password;
                 header("Location: " . $_SERVER["PHP_SELF"]);

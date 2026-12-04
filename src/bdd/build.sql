@@ -3,16 +3,14 @@
 -- À exécuter en premier. Les données sont dans insertions.sql
 -- =====================================================================
 
-DROP TABLE IF EXISTS Attribut, FichePersonnel, Permission, MatriceDroit,
+DROP TABLE IF EXISTS Attribut, FichePersonnel, RoleUtilisateur, Permission, MatriceDroit,
     Catalogue, Activite, ActiviteUtilisateur,
     Structure, Rattachement, Historique, HistoriqueQuotite,
-    ImportPublication CASCADE;
+    ImportPublication, Categorie, Type CASCADE;
 
 -- ---------------------------------------------------------------------
--- Utilisateurs, attributs (rôles, statuts, participations) et droits
+-- Attributs (rôles, statuts, participations) et droits
 -- ---------------------------------------------------------------------
--- idAttribut = diminutif (ex. 'AF'), type = 'role' | 'statut' | 'participation',
--- nom = nom complet (ex. 'Administrateur fonctionnel')
 CREATE TABLE Attribut (
     idAttribut      VARCHAR(4),
     typeAttribut    VARCHAR(13) CHECK (typeAttribut IN ('role', 'statut', 'participation')),
@@ -31,12 +29,23 @@ CREATE TABLE FichePersonnel (
     -- Contact (téléphone en TEXT pour conserver le 0 initial)
     email_pro       TEXT GENERATED ALWAYS AS (utilisateur || '@uphf.fr') STORED,
     telephone       TEXT,
+    -- État du compte
+    statut          VARCHAR(4),
+    statutType      VARCHAR(13) DEFAULT 'statut' CHECK ( statutType = 'statut' ),
+    quotite         INT NOT NULL DEFAULT 0 CHECK ( quotite >= 0 AND quotite <= 100),
+    actif           BOOLEAN NOT NULL,
     -- Identifiants de la communauté scientifique (clés de rapprochement des imports)
     orcid           TEXT UNIQUE,
     idhal           TEXT UNIQUE,
-    idref           TEXT UNIQUE,
-    -- État du compte
-    actif           BOOLEAN NOT NULL
+    idref           TEXT UNIQUE
+);
+
+CREATE TABLE RoleUtilisateur(
+    idRole          VARCHAR(4) NOT NULL,
+    typeAttribut    VARCHAR(13) NOT NULL DEFAULT 'role' CHECK ( typeAttribut = 'role' ),
+    utilisateur     TEXT NOT NULL REFERENCES FichePersonnel(utilisateur),
+    PRIMARY KEY     (idRole, utilisateur),
+    FOREIGN KEY     (idRole, typeAttribut) REFERENCES Attribut(idAttribut, typeAttribut)
 );
 
 CREATE TABLE Permission (
@@ -56,26 +65,36 @@ CREATE TABLE MatriceDroit (
 -- ---------------------------------------------------------------------
 -- Catalogue des types d'activités et champs associés à chaque type
 -- ---------------------------------------------------------------------
+CREATE TABLE Categorie (
+    idCategorie     VARCHAR(5)  PRIMARY KEY,
+    nom             TEXT NOT NULL
+);
+
+CREATE TABLE Type (
+    idType          VARCHAR(5)  PRIMARY KEY,
+    nom             TEXT NOT NULL
+);
+
 CREATE TABLE Catalogue (
-    idCatalogue INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    categorie TEXT NOT NULL,     -- Publications, Encadrement doctoral, Contrats et financements...
-    nomType TEXT UNIQUE NOT NULL
+    idCatalogue     INT         GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    idCategorie     VARCHAR(5)  REFERENCES Categorie,
+    idType          VARCHAR(5)  REFERENCES Type
 );
 
 -- ---------------------------------------------------------------------
 -- Activités
 -- ---------------------------------------------------------------------
 CREATE TABLE Activite (
-    idActivite INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    type INT NOT NULL REFERENCES Catalogue(idCatalogue),
-    nomActivite TEXT NOT NULL,
-    date_debut DATE,     -- date de publication, de début du projet, etc.
-    date_fin DATE,
+    idActivite      INT     GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    idCatalogue     INT     NOT NULL REFERENCES Catalogue,
+    nomActivite     TEXT    NOT NULL,
+    date_debut      DATE,     -- date de publication, de début du projet, etc.
+    date_fin        DATE,
     -- Champs propres à l'encadrement doctoral (NULL pour les autres types d'activité)
-    tauxEncadrement INT CHECK (tauxEncadrement BETWEEN 0 AND 100),     -- encadrement (%)
-    nomCoDirecteur TEXT,
-    tauxCoDirecteur INT CHECK (tauxCoDirecteur BETWEEN 0 AND 100),     -- % du co-directeur
-    productionScientifique TEXT,
+    tauxEncadrement INT     CHECK (tauxEncadrement BETWEEN 0 AND 100),     -- encadrement (%)
+    nomCoDirecteur  TEXT,
+    tauxCoDirecteur INT     CHECK (tauxCoDirecteur BETWEEN 0 AND 100),     -- % du co-directeur
+    productionScientifique  TEXT,
     modeFinancement TEXT,
     CHECK (date_fin IS NULL OR date_debut IS NULL OR date_fin >= date_debut)
 );
@@ -84,12 +103,12 @@ CREATE TABLE Activite (
 -- (Attribut de type 'participation' : Auteur, Porteur de projet, Directeur de thèse...).
 -- idAttribut est facultatif : NULL si le rôle n'est pas précisé.
 CREATE TABLE ActiviteUtilisateur (
-    idActivite INT NOT NULL REFERENCES Activite(idActivite),
-    utilisateur TEXT NOT NULL REFERENCES FichePersonnel(utilisateur),
-    idAttribut VARCHAR(4),
-    typeAttribut VARCHAR(13) NOT NULL DEFAULT 'participation' CHECK (typeAttribut = 'participation'),
-    PRIMARY KEY (idActivite, utilisateur),
-    FOREIGN KEY (idAttribut, typeAttribut) REFERENCES Attribut(idAttribut, typeAttribut)
+    idActivite      INT     NOT NULL REFERENCES Activite,
+    utilisateur     TEXT    NOT NULL REFERENCES FichePersonnel,
+    idAttribut      VARCHAR(4),
+    typeAttribut    VARCHAR(13) NOT NULL DEFAULT 'participation' CHECK (typeAttribut = 'participation'),
+    FOREIGN KEY (idAttribut, typeAttribut) REFERENCES Attribut,
+    PRIMARY KEY (idActivite, utilisateur)
 );
 
 -- ---------------------------------------------------------------------
@@ -122,44 +141,33 @@ CREATE TABLE ImportPublication (
 -- ---------------------------------------------------------------------
 CREATE TABLE Structure (
     idStructure INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    nom TEXT UNIQUE NOT NULL,
-    type TEXT NOT NULL CHECK (type IN ('LABORATOIRE', 'DEPARTEMENT', 'GROUPE')),
-    parent INT REFERENCES Structure(idStructure),   -- groupe -> département -> laboratoire
-    date_debut DATE NOT NULL,
-    date_fin DATE,
-    CHECK (date_fin IS NULL OR date_fin >= date_debut),
-    CHECK ((type = 'LABORATOIRE') = (parent IS NULL))
+    nom         TEXT UNIQUE NOT NULL,
+    type        TEXT NOT NULL CHECK (type IN ('LABORATOIRE', 'DEPARTEMENT', 'GROUPE')),
+    parent      INT REFERENCES Structure(idStructure),   -- groupe -> département -> laboratoire
+    date_fin    DATE,
+    CHECK       ((type = 'LABORATOIRE') = (parent IS NULL))
 );
 
 CREATE TABLE Rattachement (
-    utilisateur TEXT NOT NULL REFERENCES FichePersonnel(utilisateur),
-    structure INT NOT NULL REFERENCES Structure(idStructure),
-    date_debut TIMESTAMP NOT NULL DEFAULT now(),
-    date_fin TIMESTAMP,
-    estResponsable BOOLEAN NOT NULL DEFAULT FALSE,   -- responsable de cette structure sur la période
-    PRIMARY KEY (utilisateur, structure, date_debut),
-    CHECK (date_fin IS NULL OR date_fin >= date_debut)
+    utilisateur     TEXT NOT NULL REFERENCES FichePersonnel(utilisateur),
+    structure       INT NOT NULL REFERENCES Structure(idStructure),
+    estResponsable  BOOLEAN NOT NULL DEFAULT FALSE,   -- responsable de cette structure sur la période
+    date_fin        TIMESTAMP,
+    PRIMARY KEY     (utilisateur, structure)
 );
 
-CREATE TABLE HistoriqueQuotite (
-    utilisateur TEXT NOT NULL REFERENCES FichePersonnel(utilisateur),
-    quotite INT NOT NULL,
-    date_debut TIMESTAMP NOT NULL DEFAULT now(),
-    date_fin TIMESTAMP,
-    PRIMARY KEY (utilisateur, date_debut),
-    CHECK (date_fin IS NULL OR date_fin >= date_debut)
-);
-
--- Historique des rôles et des statuts.
--- La valeur courante d'un rôle ou d'un statut est la ligne dont date_fin est NULL.
--- (Les participations aux activités sont dans ActiviteUtilisateur.)
+-- ---------------------------------------------------------------------
+-- Journalisation des changements (ajouts, suppression et mise à jour)
+-- ---------------------------------------------------------------------
 CREATE TABLE Historique (
-    idAttribut VARCHAR(4) NOT NULL,
-    typeAttribut VARCHAR(13) NOT NULL CHECK (typeAttribut IN ('role', 'statut')),
-    utilisateur TEXT NOT NULL REFERENCES FichePersonnel(utilisateur),
-    date_debut TIMESTAMP NOT NULL DEFAULT now(),
-    date_fin TIMESTAMP,
-    PRIMARY KEY (idAttribut, typeAttribut, utilisateur, date_debut),
-    FOREIGN KEY (idAttribut, typeAttribut) REFERENCES Attribut(idAttribut, typeAttribut),
-    CHECK (date_fin IS NULL OR date_fin >= date_debut)
+    idHistorique    BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,        -- L'id de l'entrée générée automatiquement.
+    idElement       VARCHAR(8) NOT NULL,                                    -- L'id de l'élément (accepte le textuel et numérique).
+    libellee        TEXT NOT NULL,                                          -- La libellée de l'élément (comme son nom, sa description, etc).
+    type            VARCHAR(50) NOT NULL CHECK (type IN ('role', 'statut', 'rattachement', 'quotite')), -- Le type d'élément affecté.
+    action          VARCHAR(30) NOT NULL CHECK (action IN ('ajout', 'retrait', 'maj')),                 -- L'action effectuée.
+    auteur          TEXT NOT NULL REFERENCES fichepersonnel(utilisateur),   -- Utilisateur à la source du changement.
+    cible           TEXT REFERENCES fichepersonnel(utilisateur),            -- Utilisateur visé par le changement (NULL si aucun).
+    instant         TIMESTAMP NOT NULL DEFAULT NOW(),                       -- Date et heure du changement (Par défaut : le moment de l'insert).
+    ancienne        TEXT,                                                   -- Nouvelle valeur de l'élément (NULL si 'ajout').
+    nouvelle        TEXT                                                    -- Ancienne valeur de l'élément (NULL si 'retrait').
 );

@@ -1,21 +1,34 @@
-<?php require_once "general_utils.php";
+<?php
+require_once "general_utils.php";
+require_once __DIR__ . "/LogEntry.php";
+use sae\php\utils\LogEntry;
 
 /**
- * Give the id and the name of all the attribut of the pecified type, and of the specified user.
+ * Give the list of all the Roles' IDs and names of a specified User.
  * @param PDO $bdd The connection to the database.
  * @param string $username The User's ID.
- * @param string $type The type of attribut ('role' or 'statut').
- * @return array A string when the type is 'statut' with, an array when the type is 'role'
+ * @return array The list of all the Roles of hte User.
  */
-function getUserAttribut(PDO $bdd, string $username, string $type):array
+function getUserRoles(PDO $bdd, string $username):array
 {
-    if ($type != "role" && $type != "statut") {
-        return [];
-    }
-    return prepareAndExecute($bdd,
-                       "SELECT idattribut, nom FROM historique JOIN attribut USING (idattribut,typeattribut)
-                              WHERE utilisateur = ? AND typeattribut = ? AND date_fin IS NULL",
-                             [$username, $type])->fetchAll();
+    return prepareAndExecute($bdd,"SELECT idrole, a.nom FROM roleutilisateur
+                                         JOIN Attribut a ON idrole = idattribut
+                                         WHERE utilisateur = ? AND a.typeattribut = 'role'",
+                                        [$username])->fetchAll();
+}
+
+/**
+ * Give the list of all the Status' IDs and names of a specified User.
+ * @param PDO $bdd The connection to the database.
+ * @param string $username The User's ID.
+ * @return array The list of all the Roles of hte User.
+ */
+function getUserStatus(PDO $bdd, string $username):array
+{
+    return prepareAndExecute($bdd,"SELECT statut, s.nom FROM fichepersonnel fp
+                                         JOIN Attribut s ON fp.statut = s.idattribut
+                                         WHERE utilisateur = ? AND s.typeattribut = 'statut'",
+                                        [$username])->fetch();
 }
 
 /**
@@ -27,7 +40,7 @@ function getUserAttribut(PDO $bdd, string $username, string $type):array
 function getUserRolesName(PDO $bdd, string $username):array
 {
     $rtn = array();
-    foreach (getUserAttribut($bdd, $username, "role") as $role) {
+    foreach (getUserRoles($bdd, $username) as $role) {
         $rtn[] = $role['nom'];
     }
     return $rtn;
@@ -42,7 +55,7 @@ function getUserRolesName(PDO $bdd, string $username):array
 function getUserRolesId(PDO $bdd, string $username):array
 {
     $rtn = array();
-    foreach (getUserAttribut($bdd, $username, "role") as $role) {
+    foreach (getUserRoles($bdd, $username) as $role) {
         $rtn[] = $role['idattribut'];
     }
     return $rtn;
@@ -56,7 +69,7 @@ function getUserRolesId(PDO $bdd, string $username):array
  */
 function getUserStatusName(PDO $bdd, string $username):string
 {
-    $res = getUserAttribut($bdd, $username, "statut");
+    $res = getUserStatus($bdd, $username);
     return $res ? $res[0]['nom'] : "";
 }
 
@@ -68,32 +81,25 @@ function getUserStatusName(PDO $bdd, string $username):string
  */
 function getUserStatusId(PDO $bdd, string $username):string
 {
-    $res = getUserAttribut($bdd, $username, "statut");
+    $res = getUserStatus($bdd, $username);
     return $res ? $res[0]['idattribut'] : "";
 }
 
 /**
- * Give the list of all the Rattachements of a specified User.
+ * Get the user affiliations as [[""=>], [""=>]] (for a specific structure if specified as [""=>])
  * @param PDO $bdd The connection to the database.
- * @param string $username The User's ID.
- * @return array The list of all the Rattachements of hte User.
+ * @param string $utilisateur The User's ID.
+ * @param int|null $structure The Structure's ID (leave as is to get all affiliations).
+ * @return array The user affiliations
  */
-function getUserRattachements(PDO $bdd, string $username):array
+function getUserAffiliations(PDO $bdd, string $utilisateur, ?int $structure = null): array
 {
-    return prepareAndExecute($bdd,"SELECT * FROM  rattachement WHERE utilisateur = ? AND date_fin IS NULL",
-                             [$username])->fetchAll();
-}
-
-/**
- * Check if a User has the specified role.
- * @param PDO $bdd The connection to the database.
- * @param string $username The User's ID.
- * @param string $role The role's ID.
- * @return bool
- */
-function isRoleId(PDO $bdd, string $username, string $role):bool
-{
-    return in_array($role, getUserRolesId($bdd, $username));
+    $sql = "SELECT * FROM rattachement WHERE utilisateur = :uti";
+    if ($structure !== null) {
+        $sql .= " AND structure = :stc";
+        return prepareAndExecute($bdd, $sql, ["uti" => $utilisateur, "stc" => $structure])->fetchAll(PDO::FETCH_ASSOC);
+    }
+    return prepareAndExecute($bdd, $sql, ["uti" => $utilisateur])->fetchAll(PDO::FETCH_ASSOC);
 }
 
 /**
@@ -105,9 +111,15 @@ function isRoleId(PDO $bdd, string $username, string $role):bool
 function userExist(PDO $bdd, string $username):bool
 {
     return prepareAndExecute($bdd, "SELECT utilisateur FROM fichepersonnel WHERE utilisateur = ?",
-                             [$username])->fetchColumn() !== false;
+            [$username])->fetchColumn() !== false;
 }
 
+/**
+ * Check if the User is activated.
+ * @param PDO $bdd The connection to the database.
+ * @param string $username The User's ID.
+ * @return bool
+ */
 function userActivated(PDO $bdd, string $username):bool
 {
     return prepareAndExecute($bdd, "SELECT actif FROM fichepersonnel WHERE utilisateur = ?", [$username])->fetchColumn() == true;
@@ -136,28 +148,8 @@ function hasPermission(PDO $bdd, string $username, int $permission):bool
  * @param string $username The User's ID.
  * @return int The current Quotité of the specified User.
  */
-function getUserQuotite(PDO $bdd, string $username):int
+function getUserQuota(PDO $bdd, string $username):int
 {
-    return (int) prepareAndExecute($bdd,"SELECT quotite FROM historiquequotite WHERE utilisateur = ? AND date_fin IS NULL",
-                             [$username])->fetchColumn();
-}
-
-/**
- * Change the Quotité of the specified User.
- * @param PDO $bdd The connection to the database.
- * @param string $username The User's ID.
- * @param int $quotite The new Quotité.
- * @return bool if the Quotité was a percentage
- */
-function updateUserQuotite(PDO $bdd, string $username, int $quotite): bool
-{
-    if (0 <= $quotite && $quotite <= 100) {
-        prepareAndExecute($bdd,"UPDATE historiquequotite SET date_fin = NOW()
-                                      WHERE utilisateur = ? AND date_fin IS NULL",
-                          [$username]);
-        prepareAndExecute($bdd,"INSERT INTO historiquequotite (utilisateur, quotite) VALUES (?, ?)",
-                          [$username, $quotite]);
-        return true;
-    }
-    return false;
+    return (int) prepareAndExecute($bdd,"SELECT quotite FROM fichepersonnel WHERE utilisateur = :user",
+        ["user"=>$username])->fetchColumn();
 }

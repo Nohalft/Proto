@@ -1,9 +1,9 @@
 {
-    "name": "ewan.weber/s301-gestion-scientifique",
+    "name": "gestion_scientifique/gestion-scientifique",
     "description": "whtvr",
     "autoload": {
         "psr-4": {
-            "EwanWeber\\S301GestionScientifique\\": "src/"
+            "sae\\": "src/"
         }
     },
     "require": {

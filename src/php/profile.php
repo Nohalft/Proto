@@ -46,7 +46,8 @@ $username = $_SESSION["username"];
                 <a class="link-1 txt-color-bk" href="activity/declare_activity.php">Déclarer une activité</a>
                 <a class="link-1 txt-color-bk" href="activity/catalog.php">Ajouter un type</a> <!--  Will be moved when Admin is properly define -->
                 <a class="link-1 txt-color-bk" href="activity/modify_activity.php">Modifier activité</a>
-                <a class="link-1 txt-color-bk" href="personal_profile/modify_rattachement.php">Modifier rattachement</a>
+                <a class="link-1 txt-color-bk" href="../trash_bin/modify_rattachement.php">Modifier rattachement</a>
+                <a class="link-1 txt-color-bk" href="activity/import_publication.php">Import publication</a>
             </nav>
 
             <div class="vertical-placeholder"></div>

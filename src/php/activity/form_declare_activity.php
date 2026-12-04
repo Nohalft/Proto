@@ -2,7 +2,6 @@
 session_start();
 require "../utils/bdd_connect.php";
 require "../utils/user_utils.php";
-require "../utils/state_utils.php";
 
 /** @var PDO $bdd */
 
@@ -27,8 +26,7 @@ if (empty($type_activite) || empty($nom_groupe) || empty($nom_activite)) {
 }
 
 // Récupération des informations sur le type et la catégorie dans le Catalogue
-// PostgreSQL retourne les noms de colonnes en minuscules : 'idcatalogue' et 'categorie'
-$stmtCat = prepareAndExecute($bdd, "SELECT idcatalogue, categorie FROM catalogue WHERE nomtype = ?", [$type_activite]);
+$stmtCat = prepareAndExecute($bdd, "SELECT cata.idcatalogue, cat.nom FROM catalogue cata JOIN categorie cat USING (idcategorie) JOIN Type t USING(idType) WHERE t.nom = ?", [$type_activite]);
 $catalogueInfo = $stmtCat->fetch(PDO::FETCH_ASSOC);
 
 if (!$catalogueInfo) {
@@ -39,7 +37,7 @@ if (!$catalogueInfo) {
 $idCatalogue = (int)$catalogueInfo['idcatalogue'];
 $categorie = $catalogueInfo['categorie'];
 
-// Récupération de la liste des rôles de participation ('idattribut', 'nom')
+// Liste des rôles de participation ('idattribut', 'nom')
 $stmtRoles = $bdd->query("SELECT idattribut, nom FROM attribut WHERE typeattribut = 'participation' ORDER BY nom");
 $roles_participation = $stmtRoles->fetchAll(PDO::FETCH_ASSOC);
 
@@ -48,9 +46,9 @@ $role_nom_declare = "Non renseigné";
 
 // Traitement de l'envoi du formulaire détaillé
 if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["valider_activite"])) {
-    // 1. Vérification des doublons
+    // Vérification des activités en double.
     $checkDuplicate = prepareAndExecute(
-            $bdd,
+            $bdd, // TODO: Corriger avec le nouveu système de typage.
             "SELECT a.idactivite FROM activite a
          JOIN activiteutilisateur au ON a.idactivite = au.idactivite
          JOIN rattachement rat ON au.utilisateur = rat.utilisateur
@@ -62,7 +60,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["valider_activite"])) 
     if ($checkDuplicate->fetch()) {
         $pageState = $state_duplicateIssue;
     } else {
-        // 2. Récupération des champs du formulaire (noms en minuscules)
+        // Récupération des champs du formulaire (noms en minuscules)
         $date_debut = !empty($_POST["date_debut"]) ? $_POST["date_debut"] : null;
         $date_fin   = !empty($_POST["date_fin"]) ? $_POST["date_fin"] : null;
         $role_part  = !empty($_POST["role_participation"]) ? $_POST["role_participation"] : null;
@@ -73,9 +71,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["valider_activite"])) 
         $modefinancement        = !empty($_POST["modefinancement"]) ? trim($_POST["modefinancement"]) : null;
         $productionscientifique = !empty($_POST["productionscientifique"]) ? trim($_POST["productionscientifique"]) : null;
 
-        // 3. Insertion dans la table activite
+        // Ajout d'activité dans la table activité.
         $insertStmt = prepareAndExecute(
-                $bdd,
+                $bdd, // TODO: Corriger avec le nouveu système de typage.
                 "INSERT INTO activite (type, nomactivite, date_debut, date_fin, tauxencadrement, nomcodirecteur, tauxcodirecteur, productionscientifique, modefinancement)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *",
                 [
@@ -94,7 +92,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["valider_activite"])) 
         $activite_declaree = $insertStmt->fetch(PDO::FETCH_ASSOC);
 
         if ($activite_declaree) {
-            // Association de l'utilisateur avec son rôle
+            // Association de l'utilisateur avec son rôle.
             prepareAndExecute(
                     $bdd,
                     "INSERT INTO activiteutilisateur (idactivite, utilisateur, idattribut, typeattribut)
@@ -104,6 +102,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["valider_activite"])) 
 
             // Récupération du libellé du rôle pour l'affichage récapitulatif
             if ($role_part) {
+                // Liste des noms des rôles de participation.
                 $roleLabelStmt = prepareAndExecute($bdd, "SELECT nom FROM attribut WHERE idattribut = ? AND typeattribut = 'participation'", [$role_part]);
                 $roleRow = $roleLabelStmt->fetch(PDO::FETCH_ASSOC);
                 if ($roleRow) {
@@ -117,6 +116,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["valider_activite"])) 
         }
     }
 }
+//TODO: Rendre la date de fin pas obligatoire à renseigner
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -168,7 +168,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["valider_activite"])) 
                 <?php if ($pageState == $state_success && $activite_declaree): ?>
                     <!-- Affichage de toutes les données de l'activité enregistrée -->
                     <div>
-                        <p><strong>Numéro d'activité (ID) :</strong> <?= htmlspecialchars($activite_declaree['idactivite']) ?></p>
                         <p><strong>Nom de l'activité :</strong> <?= htmlspecialchars($activite_declaree['nomactivite']) ?></p>
                         <p><strong>Groupe de rattachement :</strong> <?= htmlspecialchars($nom_groupe) ?></p>
                         <p><strong>Type d'activité :</strong> <?= htmlspecialchars($type_activite) ?></p>

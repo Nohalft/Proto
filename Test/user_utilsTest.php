@@ -50,4 +50,11 @@ class user_utilsTest extends TestCase
         $this->assertSame("GRH", getUserStatusId($this->pdo,'rh.martin'));
         $this->assertSame("MCF", getUserStatusId($this->pdo,'blanc.olivier'));
     }
+
+    #[Test]
+    public  function Test_getUserRattachements()
+    {
+        $this->assertSame(['Groupe Algèbre'],getUserRattachements($this->pdo,'blanc.olivier'));
+        $this->assertSame([],getUserRattachements($this->pdo,'rh.martin'));
+    }
 }

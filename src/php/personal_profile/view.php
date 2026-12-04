@@ -27,13 +27,16 @@ $disabledRoles = $editingAccess && $canModifyRole ? "" : "disabled";
 $disabledStatus = $editingAccess && $canModifyInfo ? "" : "disabled";
 
 //Viewing User Data
-$listRoles  = getAttributs($bdd, 'role');
-$listStatus = getAttributs($bdd, 'statut');
+$listRoles  = getAttributs($bdd, 'role');   // TODO: use getRoles($bdd) instead
+$listStatus = getAttributs($bdd, 'statut'); // TODO: use getStatus($bdd) instead
 
 $userRoles  = getUserRolesId($bdd, $viewing);
 $userStatus = getUserStatusId($bdd, $viewing);
-$quota = getUserQuotite($bdd, $viewing);
+$quota = getUserQuota($bdd, $viewing);
+$userStructures = getUserStructures($bdd, $viewing);//TODO: use getUserAffiliations($bdd, $viewing) instead
 
+
+// Le nom, prénom, la date de naissance et les information professional
 $personalProfile = prepareAndExecute($bdd, "SELECT nom, prenom, date_naissance, telephone, email_pro FROM fichepersonnel WHERE utilisateur = ?", [$viewing])->fetch();
 ?>
 
@@ -148,11 +151,11 @@ $personalProfile = prepareAndExecute($bdd, "SELECT nom, prenom, date_naissance, 
 
 
                     <form id="access" method="post" action="<?=$editingAccess?'update_section.php':'view.php#access'?>">
-                        <div class="d-flex flex-center flex-row">
-                            <input type="hidden" value="access" name="section">
-                            <input type="hidden" value="<?=$viewing?>" name="viewing">
-                            <input type="hidden" value="access" name="hash">
+                        <input type="hidden" value="access" name="section">
+                        <input type="hidden" value="<?=$viewing?>" name="viewing">
+                        <input type="hidden" value="access" name="hash">
 
+                        <div class="d-flex flex-center flex-row">
                             <div>
                                 <label>
                                     Rôles
@@ -182,14 +185,28 @@ $personalProfile = prepareAndExecute($bdd, "SELECT nom, prenom, date_naissance, 
                                     </select>
                                 </label>
                             </div>
+                        </div>
+
+                        <div class="d-flex flex-center flex-row">
+                            <div>
+                                <label>
+                                    Rattachements
+                                    <select class="bg-color-wh" multiple <?=count($userStructures)<=1?"disabled":""?> size='1'>
+                                        <?php
+                                        foreach ($userStructures as $s) {
+                                            echo "<option selected disabled>" . htmlspecialchars($s["name"]) . ($s["owner"] ? " (Responsable)":"") . "</option>";
+                                        }
+                                        ?>
+                                    </select>
+                                </label>
+                            </div>
 
                             <div class="vertical-placeholder"></div>
 
                             <div>
                                 <label>
-                                    Quotité
+                                    Quotité (%)
                                     <input type="number" min="0" max="100" step="1" name="quota" value="<?=$quota?>" <?=$disabledStatus?>>
-                                    <span>%</span>
                                 </label>
                             </div>
                         </div>

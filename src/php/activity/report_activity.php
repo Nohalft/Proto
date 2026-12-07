@@ -2,6 +2,8 @@
 session_start();
 require "../utils/bdd_connect.php";
 require "../utils/user_utils.php";
+require "../utils/activity_utils.php";
+require "../utils/personal_profile_utils.php";
 
 /** @var PDO $bdd */
 
@@ -43,24 +45,8 @@ if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST" &&
         // Les dates sont au format AAAA-MM-JJ : on peut les comparer comme du texte
         $pageState = $state_InvalidPeriod;
     } else {
-        // Liste des activités ayant eu lieu (même partiellement) sur une période. TODO: mettre à jour la requête avec le nouvel historique et le nouveau typage.
-        // Activités de l'utilisateur qui ont eu lieu (au moins en partie) sur la période : elles commencent avant la fin de la période ET elles ne sont pas terminées avant son début
-        // (date_fin NULL = activité ponctuelle ou toujours en cours)
-        $liste_activites = prepareAndExecute($bdd,
-            "SELECT a.nomactivite, a.date_debut, a.date_fin, a.tauxencadrement, a.nomcodirecteur,
-                    a.tauxcodirecteur, a.modefinancement, a.productionscientifique,
-                    t.nom AS nomtype, cat.nom AS categorie, att.nom AS role
-             FROM activite a
-             JOIN activiteutilisateur au ON au.idactivite = a.idactivite
-             JOIN catalogue c ON c.idcatalogue = a.type
-             JOIN type t ON t.idtype = c.idtype
-             JOIN categorie cat ON cat.idcategorie = c.idcategorie
-             LEFT JOIN attribut att ON att.idattribut = au.idattribut AND att.typeattribut = au.typeattribut
-             WHERE au.utilisateur = ?
-               AND a.date_debut <= ?
-               AND (a.date_fin IS NULL OR a.date_fin >= ?)
-             ORDER BY cat.nom, a.date_debut",
-            [$username, $periode_fin, $periode_debut])->fetchAll(PDO::FETCH_ASSOC);
+        // Liste des activités de l'utilisateur ayant eu lieu (même partiellement) sur la période.
+        $liste_activites = getUserActivitiesOnPeriod($bdd, $username, $periode_debut, $periode_fin);
 
         if (count($liste_activites) == 0) {
             // Aucune activité, on ne génère pas de rapport
@@ -69,28 +55,16 @@ if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST" &&
             // On récupère les informations de l'en-tête du rapport
 
             // L’identité de l’utilisateur.
-            $fiche = prepareAndExecute($bdd,
-                "SELECT nom, prenom, email_pro FROM fichepersonnel WHERE utilisateur = ?",
-                [$username])->fetch(PDO::FETCH_ASSOC);
+            $fiche = getUserProfile($bdd, $username);
 
             // Le Statut de l’utilisateur.
-            $statut = prepareAndExecute($bdd, // TODO: utiliser le nouveau système de statut.
-                "SELECT att.nom FROM historique h
-                 JOIN attribut att ON att.idattribut = h.idattribut AND att.typeattribut = h.typeattribut
-                 WHERE h.utilisateur = ? AND h.typeattribut = 'statut' AND h.date_fin IS NULL",
-                [$username])->fetchColumn();
+            $statut = getUserStatusName($bdd, $username);
             if ($statut) {
                 $statut_courant = $statut;
             }
 
-            // TODO: Utiliser getUserAffiliations($username) once the new utils system is finished.
-            $liste_structures = prepareAndExecute($bdd,
-                "SELECT DISTINCT s.nom FROM rattachement r
-                 JOIN structure s ON s.idstructure = r.structure
-                 WHERE r.utilisateur = ?
-                   AND r.date_debut <= ?
-                   AND (r.date_fin IS NULL OR r.date_fin >= ?)",
-                [$username, $periode_fin, $periode_debut])->fetchAll(PDO::FETCH_COLUMN);
+            // Liste des rattachements de l’utilisateur sur la période (d'après l'historique).
+            $liste_structures = getUserAffiliationsNameOnPeriod($bdd, $username, $periode_debut, $periode_fin);
 
             // Nombre d'activités par catégorie (pour la synthèse)
             foreach ($liste_activites as $act) {

@@ -2,6 +2,7 @@
 session_start();
 require "../utils/bdd_connect.php";
 require "../utils/user_utils.php";
+require "../utils/activity_utils.php";
 
 /** @var PDO $bdd */
 
@@ -54,11 +55,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ajouter_participant"]
     $role_co        = trim($_POST["role_co"] ?? "");
 
     // Vérifie si l’utilisateur actuel modifie bien une de ses activités.
-    $verif = prepareAndExecute($bdd,
-        "SELECT idactivite FROM activiteutilisateur WHERE idactivite = ? AND utilisateur = ?",
-        [$id_activite, $username]);
-
-    if (!$verif->fetch()) {
+    if (!isActivityParticipant($bdd, $id_activite, $username)) {
         $pageState = $state_notAllowed;
     } elseif ($co_participant == "") {
         $pageState = $state_missingUser;
@@ -67,18 +64,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ajouter_participant"]
         $pageState = $state_missingRole;
     } else {
         // Vérifie si l’utilisateur choisit est déjà un co-participant.
-        $dejaLie = prepareAndExecute($bdd,
-            "SELECT utilisateur FROM activiteutilisateur WHERE idactivite = ? AND utilisateur = ?",
-            [$id_activite, $co_participant]);
-
-        if ($dejaLie->fetch()) {
+        if (isActivityParticipant($bdd, $id_activite, $co_participant)) {
             $pageState = $state_alreadyLinked;
         } else {
             // Associe le co-participant avec le rôle choisi
-            prepareAndExecute($bdd,
-                "INSERT INTO activiteutilisateur (idactivite, utilisateur, idattribut, typeattribut)
-                 VALUES (?, ?, ?, 'participation')",
-                [$id_activite, $co_participant, $role_co]);
+            addActivityParticipant($bdd, $id_activite, $co_participant, $role_co);
             $pageState = $state_success;
         }
     }
@@ -87,83 +77,22 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ajouter_participant"]
 // ---------------------------------------------------------------------
 // 3. Liste des types (pour le filtre) et des rôles de participation
 // ---------------------------------------------------------------------
-// Liste des types.
-// TODO: corriger système de typage
-$list_types = $bdd->query("SELECT idcatalogue, categorie, nomtype FROM catalogue ORDER BY categorie, nomtype")
-    ->fetchAll(PDO::FETCH_ASSOC);
+// Liste des types (entrées du catalogue avec le nom de leur catégorie).
+$list_types = getCatalogue($bdd);
 
 //Liste des rôles de participation.
-$roles_participation = $bdd->query("SELECT idattribut, nom FROM attribut WHERE typeattribut = 'participation' ORDER BY nom")
-    ->fetchAll(PDO::FETCH_ASSOC);
+$roles_participation = getParticipations($bdd);
 
 // ---------------------------------------------------------------------
 // 4. Recherche des activités de l'utilisateur (déclarées ou rattachées)
-//    On construit la requête petit à petit selon les filtres remplis
+//    La requête est construite selon les filtres remplis (voir searchUserActivities)
 // ---------------------------------------------------------------------
 // Liste des activités auxquelles l’utilisateur est relié et leur statut actuel.
-// TODO: corriger système de typage
-// TODO: Remplacer le case par autre sinon les prof vont râler comme l'année dernière.
-// TODO: Possiblement mette le statut dans la BDD mais la MaJ du statut serait dure a faire sans un bot qui tourne H24.
-$sql = "SELECT a.idactivite, a.nomactivite, a.date_debut, a.date_fin, c.nomtype, c.categorie, att.nom AS role,
-               CASE
-                   WHEN a.date_fin IS NOT NULL AND a.date_fin < CURRENT_DATE THEN 'Terminée'
-                   WHEN a.date_debut IS NOT NULL AND a.date_debut > CURRENT_DATE THEN 'À venir'
-                   ELSE 'En cours'
-               END AS statut
-        FROM activite a
-        JOIN catalogue c ON c.idcatalogue = a.type
-        JOIN activiteutilisateur au ON au.idactivite = a.idactivite
-        LEFT JOIN attribut att ON att.idattribut = au.idattribut AND att.typeattribut = au.typeattribut
-        WHERE au.utilisateur = ?";
-$params = [$username];
-
-// Filtre : recherche dans le nom
-if ($recherche != "") {
-    $sql = $sql . " AND a.nomactivite ILIKE ?";
-    $params[] = "%" . $recherche . "%";
-}
-
-// Filtre : type d'activité
-if ($type != "") {
-    $sql = $sql . " AND a.type = ?";
-    $params[] = (int)$type;
-}
-
-// Filtre : période (sur la date de début)
-if ($date_min != "") {
-    $sql = $sql . " AND a.date_debut >= ?";
-    $params[] = $date_min;
-}
-if ($date_max != "") {
-    $sql = $sql . " AND a.date_debut <= ?";
-    $params[] = $date_max;
-}
-
-// Filtre : statut
-if ($statut == "en_cours") {
-    $sql = $sql . " AND (a.date_debut IS NULL OR a.date_debut <= CURRENT_DATE)
-                    AND (a.date_fin IS NULL OR a.date_fin >= CURRENT_DATE)";
-} elseif ($statut == "termine") {
-    $sql = $sql . " AND a.date_fin < CURRENT_DATE";
-} elseif ($statut == "a_venir") {
-    $sql = $sql . " AND a.date_debut > CURRENT_DATE";
-}
-
-// Tri : on ne met jamais directement $_GET dans le ORDER BY, on choisit parmi des valeurs connues
-if ($tri == "date_asc") {
-    $sql = $sql . " ORDER BY a.date_debut ASC NULLS LAST";
-} elseif ($tri == "nom_asc") {
-    $sql = $sql . " ORDER BY a.nomactivite ASC";
-} elseif ($tri == "nom_desc") {
-    $sql = $sql . " ORDER BY a.nomactivite DESC";
-} elseif ($tri == "type_asc") {
-    $sql = $sql . " ORDER BY c.nomtype ASC, a.date_debut DESC NULLS LAST";
-} else {
+$liste_activites = searchUserActivities($bdd, $username, $recherche, $type != "" ? (int)$type : null,
+                                        $date_min, $date_max, $statut, $tri);
+if (!in_array($tri, ["date_asc", "nom_asc", "nom_desc", "type_asc"])) {
     $tri = "date_desc";
-    $sql = $sql . " ORDER BY a.date_debut DESC NULLS LAST";
 }
-
-$liste_activites = prepareAndExecute($bdd, $sql, $params)->fetchAll(PDO::FETCH_ASSOC);
 
 // ---------------------------------------------------------------------
 // 5. Activité sélectionnée : détails, participants, personnes ajoutables
@@ -173,33 +102,15 @@ $participants = [];
 $personnes_disponibles = [];
 
 if ($id_activite > 0) {
-    // Liste des activités auxquelles l’utilisateur est relié.
-    $activite_choisie = prepareAndExecute($bdd, // TODO: corriger système de typage
-        "SELECT a.*, c.nomtype, c.categorie
-         FROM activite a
-         JOIN catalogue c ON c.idcatalogue = a.type
-         JOIN activiteutilisateur au ON au.idactivite = a.idactivite
-         WHERE a.idactivite = ? AND au.utilisateur = ?",
-        [$id_activite, $username])->fetch(PDO::FETCH_ASSOC);
+    // L’activité choisie (seulement si l’utilisateur y est relié).
+    $activite_choisie = getActivity($bdd, $id_activite, $username);
 
     if ($activite_choisie) {
         // Liste des participants à l’activité.
-        $participants = prepareAndExecute($bdd,
-            "SELECT fp.utilisateur, fp.nom, fp.prenom, att.nom AS role
-             FROM activiteutilisateur au
-             JOIN fichepersonnel fp ON fp.utilisateur = au.utilisateur
-             LEFT JOIN attribut att ON att.idattribut = au.idattribut AND att.typeattribut = au.typeattribut
-             WHERE au.idactivite = ?
-             ORDER BY fp.nom, fp.prenom",
-            [$id_activite])->fetchAll(PDO::FETCH_ASSOC);
+        $participants = getActivityParticipants($bdd, $id_activite);
 
         // Liste des personnes ne participant pas encore à l’activité.
-        $personnes_disponibles = prepareAndExecute($bdd,
-            "SELECT utilisateur, nom, prenom FROM fichepersonnel
-             WHERE actif = TRUE
-               AND utilisateur NOT IN (SELECT utilisateur FROM activiteutilisateur WHERE idactivite = ?)
-             ORDER BY nom, prenom",
-            [$id_activite])->fetchAll(PDO::FETCH_ASSOC);
+        $personnes_disponibles = getUsersNotInActivity($bdd, $id_activite);
     } else {
         $pageState = $state_notAllowed;
     }

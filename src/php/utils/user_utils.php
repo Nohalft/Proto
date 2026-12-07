@@ -11,24 +11,26 @@ use sae\php\utils\LogEntry;
  */
 function getUserRoles(PDO $bdd, string $userid):array
 {
-    return prepareAndExecute($bdd,"SELECT idrole, a.nom FROM roleutilisateur
+    return prepareAndExecute($bdd,"SELECT idrole AS idattribut, a.nom FROM roleutilisateur
                                          JOIN Attribut a ON idrole = idattribut
-                                         WHERE utilisateur = ? AND a.typeattribut = 'role'",
-                                        [$userid])->fetchAll();
+                                         WHERE utilisateur = ? AND a.typeattribut = 'role'
+                                         ORDER BY idrole",
+                                        [$userid])->fetchAll(PDO::FETCH_ASSOC);
 }
 
 /**
- * Give the list of all the Status' IDs and names of a specified User.
+ * Give the current Status' ID and name of a specified User.
  * @param PDO $bdd The connection to the database.
  * @param string $userid The User's ID.
- * @return array The list of all the Roles of hte User.
+ * @return array|null The Status ('idattribut', 'nom'), null if the User has no Status.
  */
-function getUserStatus(PDO $bdd, string $userid):array
+function getUserStatus(PDO $bdd, string $userid):?array
 {
-    return prepareAndExecute($bdd,"SELECT statut, s.nom FROM fichepersonnel fp
-                                         JOIN Attribut s ON fp.statut = s.idattribut
-                                         WHERE utilisateur = ? AND s.typeattribut = 'statut'",
-                                        [$userid])->fetch();
+    $status = prepareAndExecute($bdd,"SELECT s.idattribut, s.nom FROM fichepersonnel fp
+                                         JOIN Attribut s ON fp.statut = s.idattribut AND s.typeattribut = fp.statuttype
+                                         WHERE utilisateur = ?",
+                                        [$userid])->fetch(PDO::FETCH_ASSOC);
+    return $status === false ? null : $status;
 }
 
 /**
@@ -70,7 +72,7 @@ function getUserRolesId(PDO $bdd, string $userid):array
 function getUserStatusName(PDO $bdd, string $userid):string
 {
     $res = getUserStatus($bdd, $userid);
-    return $res ? $res[0]['nom'] : "";
+    return $res ? $res['nom'] : "";
 }
 
 /**
@@ -82,7 +84,7 @@ function getUserStatusName(PDO $bdd, string $userid):string
 function getUserStatusId(PDO $bdd, string $userid):string
 {
     $res = getUserStatus($bdd, $userid);
-    return $res ? $res[0]['idattribut'] : "";
+    return $res ? $res['idattribut'] : "";
 }
 
 /**
@@ -171,4 +173,42 @@ function getUserQuota(PDO $bdd, string $username):int
 {
     return (int) prepareAndExecute($bdd,"SELECT quotite FROM fichepersonnel WHERE utilisateur = :user",
         ["user"=>$username])->fetchColumn();
+}
+
+/**
+ * Get the names of the Structures a User was affiliated with during a period (even partially).
+ * Uses the history (Historique, type 'rattachement') : a Structure counts if it was added before the end
+ * of the period and not removed before its start. The current affiliations which were never logged
+ * (initial data) are also taken into account.
+ * @param PDO $bdd The connection to the database.
+ * @param string $userid The User's ID.
+ * @param string $periodStart Start of the period (YYYY-MM-DD).
+ * @param string $periodEnd End of the period (YYYY-MM-DD).
+ * @return array The Structures' names (list of strings), sorted.
+ */
+function getUserAffiliationsNameOnPeriod(PDO $bdd, string $userid, string $periodStart, string $periodEnd): array
+{
+    return prepareAndExecute($bdd,
+        "SELECT DISTINCT s.nom FROM structure s
+         WHERE s.idstructure::text IN (
+             -- Rattachements journalisés : ajoutés avant la fin de la période et pas retirés avant son début
+             SELECT h.idelement FROM historique h
+             WHERE h.type = 'rattachement' AND h.action = 'ajout' AND h.cible = :u1
+               AND h.instant < CAST(:fin1 AS DATE) + 1
+               AND NOT EXISTS (SELECT 1 FROM historique h2
+                               WHERE h2.type = 'rattachement' AND h2.action = 'retrait' AND h2.cible = h.cible
+                                 AND h2.idelement = h.idelement AND h2.instant > h.instant
+                                 AND h2.instant < CAST(:debut1 AS DATE))
+             UNION
+             -- Rattachements actuels jamais journalisés (données initiales)
+             SELECT r.structure::text FROM rattachement r
+             WHERE r.utilisateur = :u2
+               AND (r.date_fin IS NULL OR r.date_fin >= CAST(:debut2 AS DATE))
+               AND NOT EXISTS (SELECT 1 FROM historique h3
+                               WHERE h3.type = 'rattachement' AND h3.action = 'ajout' AND h3.cible = r.utilisateur
+                                 AND h3.idelement = r.structure::text)
+         )
+         ORDER BY s.nom",
+        ["u1" => $userid, "fin1" => $periodEnd, "debut1" => $periodStart, "u2" => $userid, "debut2" => $periodStart]
+    )->fetchAll(PDO::FETCH_COLUMN);
 }

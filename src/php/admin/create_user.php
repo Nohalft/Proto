@@ -3,7 +3,7 @@ session_start();
 $_SESSION["__auth__"] = "../";
 require_once __DIR__ . "/../auth/check.php";
 
-require_once "../utils/bdd_connect.php"; /**@var $bdd PDO*/
+require_once "../utils/bdd_connect.php"; require_once "../utils/admin_utils.php"; /**@var $bdd PDO*/
 if (!hasPermission($bdd, $_SESSION["username"], 101)) {
     header("Location: panel.php");
 }
@@ -40,15 +40,14 @@ if (($_SERVER["REQUEST_METHOD"]??"") === "POST") {
         while (true) {
             try {
                 // Création d’un utilisateur.
-                prepareAndExecute($bdd,
-                            "INSERT INTO fichepersonnel (utilisateur, mdp, nom, prenom, actif)
-                                   VALUES (:id, :mdp, :ln, :fn, FALSE);",
-                                  ["id"=>$actualId, "mdp"=>$hash, "ln"=>$lastname, "fn"=>$firstname]);
+                createUser($bdd, $actualId, $hash, $lastname, $firstname);
                 $_SESSION["creation_id"] = $actualId;
                 $_SESSION["creation_pw"] = $password;
                 header("Location: " . $_SERVER["PHP_SELF"]);
                 exit;
             }catch (PDOException $e) {
+                // Seul un identifiant déjà utilisé (violation d'unicité) justifie un nouvel essai
+                if ($e->getCode() !== "23505") throw $e;
                 $n++;
                 $actualId = $id . $n;
             }

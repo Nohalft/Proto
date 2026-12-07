@@ -4,7 +4,7 @@
  *3- Exécution de l'UPDATE selon les couples renseignés via prepareAndExecute, sinon $state_DupplicatIssue
  */
 session_start();
-require "../utils/bdd_connect.php"; require "../utils/user_utils.php"; require "../utils/update_utils.php";
+require "../utils/bdd_connect.php"; require "../utils/user_utils.php"; require "../utils/update_utils.php"; require "../utils/activity_utils.php";
 /** @var $bdd PDO */
 
 
@@ -52,29 +52,33 @@ if(isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST"){
         // Rien à modifier : le menu déroulant des types se remplit plus bas
         $pageState = $state_default;
     } elseif ($is_cat_complete && !$is_type_complete) {
+        $idCategorie = getCategoryByName($bdd, $categorie);
+        $idExistante = getCategoryByName($bdd, $nouvelle_categorie);
         if($categorie == $nouvelle_categorie){
             $pageState = $state_DupplicatIssue;
         }
+        elseif ($idCategorie === null || ($idExistante !== null && $idExistante !== $idCategorie)) {
+            // Catégorie introuvable, ou le nouveau nom est déjà utilisé par une autre catégorie
+            $pageState = $state_InvalidIssue;
+        }
         else{
             // Met à jour le nom de la catégorie.
-            prepareAndExecute(
-                    $bdd, // TODO: corriger système de typage
-                    "UPDATE Catalogue SET categorie = :nouvelle WHERE categorie = :ancienne",
-                    [':nouvelle' => $nouvelle_categorie, ':ancienne' => $categorie]
-            );
+            updateCategoryName($bdd, $idCategorie, $nouvelle_categorie);
             $pageState = $state_success;
         }
     } elseif ($is_type_complete && !$is_cat_complete) {
+        $idType = getTypeByName($bdd, $type_activite);
+        $idExistant = getTypeByName($bdd, $nouveau_type_activite);
         if($type_activite == $nouveau_type_activite){
             $pageState = $state_DupplicatIssue;
         }
+        elseif ($idType === null || ($idExistant !== null && $idExistant !== $idType)) {
+            // Type introuvable, ou le nouveau nom est déjà utilisé par un autre type
+            $pageState = $state_InvalidIssue;
+        }
         else{
-            // Met à jour le nom du type.
-            prepareAndExecute(
-                    $bdd, // TODO: corriger système de typage
-                    "UPDATE Catalogue SET nomType = :nouveau WHERE nomType = :ancien AND categorie = :categorie_fortype",
-                    [':nouveau' => $nouveau_type_activite, ':ancien' => $type_activite, ':categorie_fortype' => $categorie_fortype]
-            );
+            // Met à jour le nom du type (le type est partagé : il est renommé dans toutes ses catégories).
+            updateTypeName($bdd, $idType, $nouveau_type_activite);
             $pageState = $state_success;
         }
     } else {
@@ -83,8 +87,7 @@ if(isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST"){
 }
 
 // Liste des noms de catégorie.
-// TODO: corriger système de typage
-$list_categories = $bdd->query("SELECT DISTINCT categorie FROM Catalogue")->fetchAll(PDO::FETCH_ASSOC);
+$list_categories = getCategoryNames($bdd);
 
 
 ?>
@@ -111,6 +114,7 @@ $list_categories = $bdd->query("SELECT DISTINCT categorie FROM Catalogue")->fetc
                 <h2 class="txt-center">Information</h2>
                 <?php
                 if ($pageState == $state_DupplicatIssue) echo "<p>Erreur : le nouveau nom est identique à l'ancien, veuillez saisir un nom différent.</p>";
+                elseif ($pageState == $state_InvalidIssue) echo "<p>Erreur : élément introuvable ou nom déjà utilisé.</p>";
                 elseif ($pageState == $state_EmptyInputFormat) echo "<p>Erreur : veuillez renseigner soit la catégorie et sa modification, soit le type et sa modification.</p>";
                 elseif ($pageState == $state_success) echo "<p> Modification effectuée avec succès !</p>";
                 ?>
@@ -130,8 +134,8 @@ $list_categories = $bdd->query("SELECT DISTINCT categorie FROM Catalogue")->fetc
                                     <select name="categorie" required>
                                         <option value=""> -- Choisissez la catégorie --</option>
                                         <?php foreach ($list_categories as $cat) { ?>
-                                            <option value="<?= htmlspecialchars($cat['categorie']) ?>">
-                                                <?= htmlspecialchars($cat['categorie']) ?>
+                                            <option value="<?= htmlspecialchars($cat) ?>">
+                                                <?= htmlspecialchars($cat) ?>
                                             </option>
                                         <?php } ?>
                                     </select>
@@ -163,9 +167,9 @@ $list_categories = $bdd->query("SELECT DISTINCT categorie FROM Catalogue")->fetc
                                 <select name="categorie_fortype" required>
                                     <option value=""> -- Choisissez la catégorie --</option>
                                     <?php foreach ($list_categories as $cat) { ?>
-                                        <option value="<?= htmlspecialchars($cat['categorie']) ?>"
-                                                <?= ($cat['categorie'] == $categorie_fortype) ? 'selected' : '' ?>>
-                                            <?= htmlspecialchars($cat['categorie']) ?>
+                                        <option value="<?= htmlspecialchars($cat) ?>"
+                                                <?= ($cat == $categorie_fortype) ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($cat) ?>
                                         </option>
                                     <?php } ?>
                                 </select>
@@ -186,11 +190,11 @@ $list_categories = $bdd->query("SELECT DISTINCT categorie FROM Catalogue")->fetc
                                             <option value=""> -- Choisissez le type d'activité --</option>
                                             <?php
                                             // Cherche tous les types associés à une catégorie.
-                                            // TODO: corriger système de typage
-                                            $list_types = prepareAndExecute($bdd, "SELECT DISTINCT nomtype FROM Catalogue WHERE categorie = :cat", [':cat' => $categorie_fortype])->fetchAll(PDO::FETCH_ASSOC);
+                                            $idCategorieForType = getCategoryByName($bdd, $categorie_fortype);
+                                            $list_types = $idCategorieForType !== null ? getTypeNamesByCategorie($bdd, $idCategorieForType) : [];
                                             foreach ($list_types as $type) { ?>
-                                                <option value="<?= htmlspecialchars($type['nomtype']) ?>">
-                                                    <?= htmlspecialchars($type['nomtype']) ?>
+                                                <option value="<?= htmlspecialchars($type) ?>">
+                                                    <?= htmlspecialchars($type) ?>
                                                 </option>
                                             <?php } ?>
                                         </select>

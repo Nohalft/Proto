@@ -1,5 +1,6 @@
 <?php
 require_once "./header.php";
+require_once "../utils/personal_profile_utils.php";
 /** @var $bdd PDO
  * @var $section string
  * @var $viewing string
@@ -37,7 +38,7 @@ $userStructures = getUserAffiliations($bdd, $viewing, includeName: true);
 
 
 // Le nom, prénom, la date de naissance et les information professional
-$personalProfile = prepareAndExecute($bdd, "SELECT nom, prenom, date_naissance, telephone, email_pro FROM fichepersonnel WHERE utilisateur = ?", [$viewing])->fetch();
+$personalProfile = getUserProfile($bdd, $viewing);
 ?>
 
 <!DOCTYPE html>

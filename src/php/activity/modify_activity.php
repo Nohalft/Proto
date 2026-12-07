@@ -1,6 +1,6 @@
 <?php
 session_start();
-require "../utils/bdd_connect.php"; require "../utils/user_utils.php";
+require "../utils/bdd_connect.php"; require "../utils/user_utils.php"; require "../utils/activity_utils.php";
 /** @var $bdd PDO */
 //Page state for loading
 $state_default = 0;
@@ -12,15 +12,7 @@ $username = $_SESSION["username"];
 $pageState = $state_default;
 
 // Liste de toutes les activités d'un utilisateur.
-$liste_activite = prepareAndExecute(
-        $bdd, // TODO: corriger système de typage
-        "SELECT a.idactivite, a.nomactivite, c.nomtype, c.categorie
-     FROM activite AS a
-     JOIN activiteutilisateur AS au ON au.idactivite = a.idactivite
-     JOIN catalogue AS c ON a.type = c.idcatalogue
-     WHERE au.utilisateur = ?",
-        [$username]
-)->fetchall();
+$liste_activite = getUserActivities($bdd, $username);
 
 $activite_selectionnee = null;
 $id_activite_choisie = "";
@@ -30,17 +22,8 @@ if (isset($_POST["id_activite"])) {
 }
 
 if ($id_activite_choisie != "") {
-    // L’activité sélectionnée.
-    $stmt_act = prepareAndExecute(
-            $bdd, // TODO: corriger système de typage
-            "SELECT a.*, c.nomtype, c.categorie
-         FROM activite AS a
-         JOIN activiteutilisateur AS au ON au.idactivite = a.idactivite
-         JOIN catalogue AS c ON a.type = c.idcatalogue
-         WHERE a.idactivite = ? AND au.utilisateur = ?",
-            [$id_activite_choisie, $username]
-    );
-    $activite_selectionnee = $stmt_act->fetch();
+    // L’activité sélectionnée (seulement si l'utilisateur y participe).
+    $activite_selectionnee = getActivity($bdd, (int)$id_activite_choisie, $username);
 }
 
 if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["modifier_activite"])) {
@@ -140,51 +123,15 @@ if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST" &&
         }
         else {
             // Mise a jour de l'activité
-            prepareAndExecute(
-                    $bdd,
-                    "UPDATE activite
-                 SET nomactivite = ?,
-                     date_debut = ?,
-                     date_fin = ?,
-                     tauxencadrement = ?,
-                     nomcodirecteur = ?,
-                     tauxcodirecteur = ?,
-                     modefinancement = ?,
-                     productionscientifique = ?
-                 WHERE idactivite = ?",
-                    [
-                            $nom_update_activite,
-                            $date_debut,
-                            $date_fin,
-                            $tauxencadrement,
-                            $nomcodirecteur,
-                            $tauxcodirecteur,
-                            $modefinancement,
-                            $productionscientifique,
-                            $activite_selectionnee["idactivite"]
-                    ]
-            );
+            updateActivity($bdd, (int)$activite_selectionnee["idactivite"], $nom_update_activite, $date_debut, $date_fin,
+                    $tauxencadrement === null ? null : (int)$tauxencadrement, $nomcodirecteur,
+                    $tauxcodirecteur === null ? null : (int)$tauxcodirecteur, $modefinancement, $productionscientifique);
 
             // Actualisation de l’activité sélectionnée.
-            $activite_selectionnee = prepareAndExecute(
-                    $bdd, // TODO: corriger système de typage
-                    "SELECT a.*, c.nomtype, c.categorie
-                 FROM activite AS a
-                 JOIN catalogue AS c ON a.type = c.idcatalogue
-                 WHERE a.idactivite = ?",
-                    [$activite_selectionnee["idactivite"]]
-            )->fetch();
+            $activite_selectionnee = getActivity($bdd, (int)$activite_selectionnee["idactivite"]);
 
             // Actualisation de la liste de toutes les activités d'un utilisateur.
-            $liste_activite = prepareAndExecute(
-                    $bdd, // TODO: corriger système de typage
-                    "SELECT a.idactivite, a.nomactivite, c.nomtype, c.categorie
-                 FROM activite AS a
-                 JOIN activiteutilisateur AS au ON au.idactivite = a.idactivite
-                 JOIN catalogue AS c ON a.type = c.idcatalogue
-                 WHERE au.utilisateur = ?",
-                    [$username]
-            )->fetchall();
+            $liste_activite = getUserActivities($bdd, $username);
 
             $pageState = $state_success;
         }

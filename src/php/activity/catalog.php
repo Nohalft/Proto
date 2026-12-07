@@ -1,5 +1,5 @@
 <?php
-require "../utils/bdd_connect.php";
+require "../utils/bdd_connect.php"; require "../utils/activity_utils.php";
 /** @var $bdd PDO */
 
 //Page state for loading
@@ -8,12 +8,8 @@ $state_default = 0; $state_EmptyInputFormat = 1; $state_duplicateIssue = 2; $sta
 $page_state = $state_default;
 
 $val_updt = null;
-// Liste des noms de catégorie.
-// TODO: getCategory($bdd)
-$list_categories = $bdd->query("SELECT DISTINCT nom FROM Categorie ")->fetchAll(PDO::FETCH_ASSOC);
-// Catalog display
-// Liste des noms de type. TODO: getTypeNames($bdd)
-$typesExistants = $bdd->query("SELECT nom FROM Type")->fetchAll();
+// Liste des noms de type.
+$typesExistants = getTypeNames($bdd);
 
 if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST") {
         if (isset($_POST["val_updt"])) {
@@ -26,13 +22,12 @@ if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST") {
             if ($categorie == "") {
                 $page_state = $state_EmptyInputFormat;
             } else {
-                // Cherche une catégorie par son nom. TODO: getCategoryByName($bdd)
-                $existant = prepareAndExecute($bdd, "SELECT nom FROM Categorie WHERE LOWER(nom) = LOWER(?)", [$categorie])->fetchColumn();
-                if ($existant) {
+                // Cherche une catégorie par son nom.
+                if (getCategoryByName($bdd, $categorie) !== null) {
                     $page_state = $state_duplicateIssue;
                 } else {
                     // Ajoute une nouvelle catégorie.
-                    prepareAndExecute($bdd, "INSERT INTO Categorie (idCategorie, nom) VALUES (UPPER(LEFT(REPLACE(?, ' ', ''), 5)), ?)", [$categorie, $categorie]);
+                    addCategory($bdd, $categorie);
                     $page_state = $state_success;
                 }
             }
@@ -45,27 +40,31 @@ if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST") {
             if ($nomType == "") {
                 $page_state = $state_EmptyInputFormat;
             } else {
-                // Cherche un type par son nom.
-                $existant = prepareAndExecute($bdd, "SELECT nom FROM Type WHERE LOWER(nom) = LOWER(?)", [$nomType])->fetchColumn();
-                if ($existant) {
+                // Cherche un type par son nom et la catégorie choisie.
+                $idCategorie = getCategoryByName($bdd, $cat_choose);
+                if ($idCategorie === null) {
+                    $page_state = $state_EmptyInputFormat;
+                } elseif (getTypeByName($bdd, $nomType) !== null) {
                     $page_state = $state_duplicateIssue;
                 } else {
-                    // Ajoute un nouveau type. TODO: getTypeByName($bdd)
-                    $idType = prepareAndExecute($bdd, "INSERT INTO Type (idType, nom) VALUES (UPPER(LEFT(REPLACE(?, ' ', ''), 5)), ?) RETURNING idType", [$nomType, $nomType])->fetchColumn();
-
-                    // Doit ajouter une entrée au catalogue.
-                    // REMARQUE: Ne marche probablement pas car il n’y a pas "VALUE"
-                    prepareAndExecute($bdd, "INSERT INTO Catalogue (idCategorie, idType) SELECT idCategorie, ? FROM Categorie WHERE nom = ?", [$idType, $cat_choose]);
-                    $page_state = $state_success;
+                    // Ajoute un nouveau type et son entrée dans le catalogue (tout ou rien).
+                    $bdd->beginTransaction();
+                    try {
+                        $idType = addType($bdd, $nomType);
+                        addCatalogueEntry($bdd, $idCategorie, $idType);
+                        $bdd->commit();
+                        $page_state = $state_success;
+                    } catch (PDOException $e) {
+                        $bdd->rollBack();
+                        throw $e;
+                    }
                 }
             }
         }
 }
 
-
-
-
-
+// Liste des catégories (id et nom), chargée après un éventuel ajout pour que l'affichage soit à jour.
+$list_categories = getActivityCategory($bdd);
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -171,12 +170,12 @@ if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST") {
 
             <ol>
                 <?php foreach ($list_categories as $cat) {
-                    // Cherche tous les types associés à une catégorie. TODO: getTypeById($bdd, getTypeByCategorie($bdd, $cat['idcategorie']))
-                    $list_types = prepareAndExecute($bdd, "SELECT DISTINCT t.nom FROM Catalogue c JOIN Type t USING (idType) JOIN categorie cat USING (idcategorie) WHERE cat.nom = ?", [$cat["nom"]])->fetchAll();?>
+                    // Cherche tous les types associés à une catégorie.
+                    $list_types = getTypeNamesByCategorie($bdd, $cat['idcategorie']);?>
                     <li><?= htmlspecialchars($cat["nom"]) ?>
                         <ul>
                             <?php foreach ($list_types as $type) {?>
-                                <li><?= htmlspecialchars($type["nom"])?></li>
+                                <li><?= htmlspecialchars($type)?></li>
                             <?php } ?>
                         </ul>
                     </li>

@@ -2,6 +2,7 @@
 session_start();
 require "../utils/bdd_connect.php";
 require "../utils/user_utils.php";
+require "../utils/activity_utils.php";
 
 /** @var PDO $bdd */
 
@@ -25,9 +26,10 @@ if (empty($type_activite) || empty($nom_groupe) || empty($nom_activite)) {
     exit();
 }
 // Récupération des informations sur le type et la catégorie dans le Catalogue
-// TODO: Use getCatalogueEntry($bdd, getCategorieByType($bdd, $type_activite), $type_activite)
-$stmtCat = prepareAndExecute($bdd, "SELECT cata.idcatalogue, cat.nom FROM catalogue cata JOIN categorie cat USING (idcategorie) JOIN Type t USING(idType) WHERE t.nom = ?", [$type_activite]);
-$catalogueInfo = $stmtCat->fetch(PDO::FETCH_ASSOC);
+// ($type_activite est le nom du type choisi dans declare_activity.php)
+$idType = getTypeByName($bdd, $type_activite);
+$idCategorie = $idType !== null ? getCategorieByType($bdd, $idType) : null;
+$catalogueInfo = $idCategorie !== null ? getCatalogueEntry($bdd, $idCategorie, $idType) : null;
 
 if (!$catalogueInfo) {
     header("Location: declare_activity.php");
@@ -35,11 +37,10 @@ if (!$catalogueInfo) {
 }
 
 $idCatalogue = (int)$catalogueInfo['idcatalogue'];
-$categorie = $catalogueInfo['categorie']; // TODO: use getCategoryById($bdd, $catalogueInfo['idcategorie'])
+$categorie = getCategoryByID($bdd, $catalogueInfo['idcategorie']);
 
 // Liste des rôles de participation ('idattribut', 'nom')
-$stmtRoles = $bdd->query("SELECT idattribut, nom FROM attribut WHERE typeattribut = 'participation' ORDER BY nom");
-$roles_participation = $stmtRoles->fetchAll(PDO::FETCH_ASSOC);
+$roles_participation = getParticipations($bdd);
 
 $activite_declaree = null;
 $role_nom_declare = "Non renseigné";
@@ -47,17 +48,7 @@ $role_nom_declare = "Non renseigné";
 // Traitement de l'envoi du formulaire détaillé
 if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["valider_activite"])) {
     // Vérification des activités en double.
-    $checkDuplicate = prepareAndExecute(
-            $bdd, // TODO: Corriger avec le nouveu système de typage.
-            "SELECT a.idactivite FROM activite a
-         JOIN activiteutilisateur au ON a.idactivite = au.idactivite
-         JOIN rattachement rat ON au.utilisateur = rat.utilisateur
-         JOIN structure str ON rat.structure = str.idstructure
-         WHERE a.nomactivite = ? AND str.nom = ? AND a.type = ?",
-            [$nom_activite, $nom_groupe, $idCatalogue]
-    );
-
-    if ($checkDuplicate->fetch()) {
+    if (activityExists($bdd, $nom_activite, $nom_groupe, $idCatalogue)) {
         $pageState = $state_duplicateIssue;
     } else {
         // Récupération des champs du formulaire (noms en minuscules)
@@ -71,43 +62,24 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["valider_activite"])) 
         $modefinancement        = !empty($_POST["modefinancement"]) ? trim($_POST["modefinancement"]) : null;
         $productionscientifique = !empty($_POST["productionscientifique"]) ? trim($_POST["productionscientifique"]) : null;
 
-        // Ajout d'activité dans la table activité.
-        $insertStmt = prepareAndExecute(
-                $bdd, // TODO: Corriger avec le nouveu système de typage.
-                "INSERT INTO activite (type, nomactivite, date_debut, date_fin, tauxencadrement, nomcodirecteur, tauxcodirecteur, productionscientifique, modefinancement)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *",
-                [
-                        $idCatalogue,
-                        $nom_activite,
-                        $date_debut,
-                        $date_fin,
-                        $tauxencadrement,
-                        $nomcodirecteur,
-                        $tauxcodirecteur,
-                        $productionscientifique,
-                        $modefinancement
-                ]
-        );
-
-        $activite_declaree = $insertStmt->fetch(PDO::FETCH_ASSOC);
+        // Ajout de l'activité et association de l'utilisateur avec son rôle (tout ou rien).
+        $bdd->beginTransaction();
+        try {
+            $activite_declaree = addActivity($bdd, $idCatalogue, $nom_activite, $date_debut, $date_fin,
+                    $tauxencadrement, $nomcodirecteur, $tauxcodirecteur, $productionscientifique, $modefinancement);
+            if ($activite_declaree) {
+                addActivityParticipant($bdd, (int)$activite_declaree['idactivite'], $username, $role_part);
+            }
+            $bdd->commit();
+        } catch (PDOException $e) {
+            $bdd->rollBack();
+            $activite_declaree = null;
+        }
 
         if ($activite_declaree) {
-            // Association de l'utilisateur avec son rôle.
-            prepareAndExecute(
-                    $bdd,
-                    "INSERT INTO activiteutilisateur (idactivite, utilisateur, idattribut, typeattribut)
-                 VALUES (?, ?, ?, 'participation')",
-                    [$activite_declaree['idactivite'], $username, $role_part]
-            );
-
             // Récupération du libellé du rôle pour l'affichage récapitulatif
             if ($role_part) {
-                // Liste des noms des rôles de participation.
-                $roleLabelStmt = prepareAndExecute($bdd, "SELECT nom FROM attribut WHERE idattribut = ? AND typeattribut = 'participation'", [$role_part]);
-                $roleRow = $roleLabelStmt->fetch(PDO::FETCH_ASSOC);
-                if ($roleRow) {
-                    $role_nom_declare = $roleRow['nom'];
-                }
+                $role_nom_declare = getParticipationName($bdd, $role_part) ?? $role_nom_declare;
             }
 
             $pageState = $state_success;

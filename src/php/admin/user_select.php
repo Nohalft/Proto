@@ -12,7 +12,7 @@ if (!hasPermission($bdd, $_SESSION["username"], 301)) {
 }
 
 // L’identifiant de l’utilisateur, son nom et son prenom.
-$users = $bdd->query("SELECT utilisateur, nom, prenom FROM fichepersonnel")->fetchAll();
+$users = getUser($bdd);
 $selected = $_COOKIE["user_select"]??"";
 if (($_SERVER["REQUEST_METHOD"]??"") == "GET") {
     if (isset($_GET["void"])) {

@@ -68,7 +68,7 @@ function removeUserAffiliation(PDO $bdd, string $author, string $user, int $stru
 {
     $log = LogEntry::remove($bdd, $structure, LogEntry::TYPE_AFFILIATION, $author)->targetAndPrepare($user);
 
-    prepareAndExecute($bdd, "DELETE FROM rattachement WHERE utilisateur = :uit AND structure = :structure",
+    prepareAndExecute($bdd, "DELETE FROM rattachement WHERE utilisateur = :uti AND structure = :stc",
         ["uti" => $user, "stc" => $structure]);
 
     $log->push();

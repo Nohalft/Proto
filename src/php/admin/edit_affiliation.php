@@ -9,6 +9,7 @@ require_once __DIR__ . "/../auth/check.php";
 require_once "../utils/bdd_connect.php";
 require_once "../utils/update_utils.php";
 require_once "../utils/user_utils.php";
+require_once "../utils/admin_utils.php";
 
 #[NoReturn]
 function getBack(string $viewing = ""):void
@@ -60,7 +61,7 @@ else if (($_SERVER["REQUEST_METHOD"]??"") == "POST") {
 }
 
 // Liste des structures
-$structures = $bdd->query("SELECT idstructure, nom FROM structure WHERE date_fin IS NULL")->fetchAll(PDO::FETCH_ASSOC);
+$structures = getActiveStructures($bdd);
 $userAffIds = array_flip(array_column(getUserAffiliations($bdd, $targetUser), "structure"));
 
 foreach ($structures as $row) {

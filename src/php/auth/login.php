@@ -6,7 +6,7 @@ if (isset($_SESSION['username'])) {
     exit;
 }
 
-require_once "../utils/bdd_connect.php"; require_once "../utils/update_utils.php"; require_once "../utils/user_utils.php";
+require_once "../utils/bdd_connect.php"; require_once "../utils/update_utils.php"; require_once "../utils/user_utils.php"; require_once "../utils/auth_utils.php";
 /** @var $bdd PDO */
 
 //Page variables
@@ -21,7 +21,7 @@ if (($_SERVER["REQUEST_METHOD"]??"") == "POST") {
     $password = trim($_POST["password"]??"");
 
     // Le mdp hasher de l’utilisateur.
-    $hashedPassword = prepareAndExecute($bdd, "SELECT mdp FROM fichepersonnel WHERE utilisateur = ?", [$username])->fetchColumn();
+    $hashedPassword = getUserHashedPassword($bdd, $username);
 
     if ($username && $password && $hashedPassword) {
         //Existing account

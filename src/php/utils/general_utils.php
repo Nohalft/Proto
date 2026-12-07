@@ -8,7 +8,7 @@ use Random\RandomException;
  * @return array The list of all the users' ID.
  */
 function getUser(PDO $bdd): array {
-    return $bdd -> query("SELECT utilisateur, nom, prenom FROM fichepersonnel")->fetchAll();
+    return $bdd -> query("SELECT utilisateur, nom, prenom FROM fichepersonnel ORDER BY nom, prenom")->fetchAll();
 }
 
 
@@ -36,7 +36,7 @@ function getRoles(PDO $bdd):array {
  * @return array The list of name of all the Participation.
  */
 function getParticipations(PDO $bdd):array {
-    return $bdd -> query("SELECT idattribut, nom FROM attribut WHERE typeattribut = 'participation'")->fetchAll();
+    return $bdd -> query("SELECT idattribut, nom FROM attribut WHERE typeattribut = 'participation' ORDER BY nom")->fetchAll();
 }
 
 /**
@@ -95,4 +95,14 @@ function generatePassword(int $length = 12):string
         $password .= $chars[random_int(0, $max)];
     }
     return $password;
+}
+
+/**
+ * Shortcut to the htmlspecialchars function (used by personal_profile/header.php and admin/user_select.php).
+ * @param string|null $s the string to secure
+ * @return string the secured string
+ */
+function hsc(?string $s):string
+{
+    return htmlspecialchars($s ?? "");
 }

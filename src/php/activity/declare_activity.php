@@ -5,13 +5,13 @@ require "../utils/bdd_connect.php"; require "../utils/user_utils.php";
 $username = $_SESSION["username"];
 
 // Liste des nom de structure rattachée à l'utilisateur.
-$liste_groupe = prepareAndExecute($bdd,
+$liste_groupe = prepareAndExecute($bdd, // TODO: use getUserAffiliationsName($bdd, $username)
         "SELECT s.nom
                         FROM structure as s
                         JOIN rattachement as r ON r.structure = s.idstructure 
                         WHERE r.utilisateur = :user", [$username])->fetchAll(PDO::FETCH_COLUMN);
 
-// Liste des noms de catégorie.
+// Liste des noms de catégorie. // TODO: use getCategoryNames($bdd)
 $list_categories = $bdd->query("SELECT DISTINCT nom FROM Categorie")->fetchAll(PDO::FETCH_ASSOC);
 
 ?>
@@ -75,7 +75,7 @@ $list_categories = $bdd->query("SELECT DISTINCT nom FROM Categorie")->fetchAll(P
                                         <?php foreach ($list_categories as $cat) {?>
                                             <optgroup label=<?= htmlspecialchars($cat["nom"])?>>
                                                 <?php
-                                                // Cherche tous les types associés à une catégorie.
+                                                // Cherche tous les types associés à une catégorie. TODO: use getTypeByCategorie(getCategoryByNames($bdd, $cat["nom"]))
                                                 $list_types = prepareAndExecute($bdd, "SELECT DISTINCT t.nom FROM Type t JOIN Catalogue cata USING (idType) JOIN Categorie cat ON cat.idCategorie = cata.idCategorie WHERE cat.nom = ?", [$cat["nom"]])->fetchAll();
                                                 foreach ($list_types as $type) {?>
                                                 <option value="<?= htmlspecialchars($type["nom"])?>"><?= htmlspecialchars($type["nom"])?></option>

@@ -75,24 +75,6 @@ function removeUserAffiliation(PDO $bdd, string $author, string $user, int $stru
 }
 
 /**
- * @deprecated Moved to user_utils.php.<br>
- * Get the user affiliations as [[""=>], [""=>]] (for a specific structure if specified as [""=>])
- * @param PDO $bdd The connection to the database.
- * @param string $utilisateur The User's ID.
- * @param int|null $structure The Structure's ID (leave as is to get all affiliations).
- * @return array The user affiliations
- */
-function getUserAffiliations(PDO $bdd, string $utilisateur, ?int $structure = null): array
-{
-    $sql = "SELECT * FROM rattachement WHERE utilisateur = :uti";
-    if ($structure !== null) {
-        $sql .= " AND structure = :stc";
-        return prepareAndExecute($bdd, $sql, ["uti" => $utilisateur, "stc" => $structure])->fetchAll(PDO::FETCH_ASSOC);
-    }
-    return prepareAndExecute($bdd, $sql, ["uti" => $utilisateur])->fetchAll(PDO::FETCH_ASSOC);
-}
-
-/**
  * Stop the Rattachement to the specified Structure of a User.
  * @param PDO $bdd The connection to the database.
  * @param string $author the user doing the change

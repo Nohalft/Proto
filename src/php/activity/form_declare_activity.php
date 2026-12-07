@@ -24,8 +24,8 @@ if (empty($type_activite) || empty($nom_groupe) || empty($nom_activite)) {
     header("Location: declare_activity.php");
     exit();
 }
-
 // Récupération des informations sur le type et la catégorie dans le Catalogue
+// TODO: Use getCatalogueEntry($bdd, getCategorieByType($bdd, $type_activite), $type_activite)
 $stmtCat = prepareAndExecute($bdd, "SELECT cata.idcatalogue, cat.nom FROM catalogue cata JOIN categorie cat USING (idcategorie) JOIN Type t USING(idType) WHERE t.nom = ?", [$type_activite]);
 $catalogueInfo = $stmtCat->fetch(PDO::FETCH_ASSOC);
 
@@ -35,7 +35,7 @@ if (!$catalogueInfo) {
 }
 
 $idCatalogue = (int)$catalogueInfo['idcatalogue'];
-$categorie = $catalogueInfo['categorie'];
+$categorie = $catalogueInfo['categorie']; // TODO: use getCategoryById($bdd, $catalogueInfo['idcategorie'])
 
 // Liste des rôles de participation ('idattribut', 'nom')
 $stmtRoles = $bdd->query("SELECT idattribut, nom FROM attribut WHERE typeattribut = 'participation' ORDER BY nom");

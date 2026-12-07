@@ -9,10 +9,10 @@ $page_state = $state_default;
 
 $val_updt = null;
 // Liste des noms de catégorie.
-// TODO: retirer le DISTINCT.
+// TODO: getCategory($bdd)
 $list_categories = $bdd->query("SELECT DISTINCT nom FROM Categorie ")->fetchAll(PDO::FETCH_ASSOC);
 // Catalog display
-// Liste des noms de type.
+// Liste des noms de type. TODO: getTypeNames($bdd)
 $typesExistants = $bdd->query("SELECT nom FROM Type")->fetchAll();
 
 if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST") {
@@ -26,7 +26,7 @@ if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST") {
             if ($categorie == "") {
                 $page_state = $state_EmptyInputFormat;
             } else {
-                // Cherche une catégorie par son nom.
+                // Cherche une catégorie par son nom. TODO: getCategoryByName($bdd)
                 $existant = prepareAndExecute($bdd, "SELECT nom FROM Categorie WHERE LOWER(nom) = LOWER(?)", [$categorie])->fetchColumn();
                 if ($existant) {
                     $page_state = $state_duplicateIssue;
@@ -50,7 +50,7 @@ if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST") {
                 if ($existant) {
                     $page_state = $state_duplicateIssue;
                 } else {
-                    // Ajoute un nouveau type.
+                    // Ajoute un nouveau type. TODO: getTypeByName($bdd)
                     $idType = prepareAndExecute($bdd, "INSERT INTO Type (idType, nom) VALUES (UPPER(LEFT(REPLACE(?, ' ', ''), 5)), ?) RETURNING idType", [$nomType, $nomType])->fetchColumn();
 
                     // Doit ajouter une entrée au catalogue.
@@ -171,7 +171,7 @@ if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST") {
 
             <ol>
                 <?php foreach ($list_categories as $cat) {
-                    // Cherche tous les types associés à une catégorie.
+                    // Cherche tous les types associés à une catégorie. TODO: getTypeById($bdd, getTypeByCategorie($bdd, $cat['idcategorie']))
                     $list_types = prepareAndExecute($bdd, "SELECT DISTINCT t.nom FROM Catalogue c JOIN Type t USING (idType) JOIN categorie cat USING (idcategorie) WHERE cat.nom = ?", [$cat["nom"]])->fetchAll();?>
                     <li><?= htmlspecialchars($cat["nom"]) ?>
                         <ul>

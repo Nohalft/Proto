@@ -27,13 +27,13 @@ $disabledRoles = $editingAccess && $canModifyRole ? "" : "disabled";
 $disabledStatus = $editingAccess && $canModifyInfo ? "" : "disabled";
 
 //Viewing User Data
-$listRoles  = getAttributs($bdd, 'role');   // TODO: use getRoles($bdd) instead
-$listStatus = getAttributs($bdd, 'statut'); // TODO: use getStatus($bdd) instead
+$listRoles  = getRoles($bdd);
+$listStatus = getStatus($bdd);
 
 $userRoles  = getUserRolesId($bdd, $viewing);
 $userStatus = getUserStatusId($bdd, $viewing);
 $quota = getUserQuota($bdd, $viewing);
-$userStructures = getUserStructures($bdd, $viewing);//TODO: use getUserAffiliations($bdd, $viewing) instead
+$userStructures = getUserAffiliations($bdd, $viewing, includeName: true);
 
 
 // Le nom, prénom, la date de naissance et les information professional
@@ -194,7 +194,7 @@ $personalProfile = prepareAndExecute($bdd, "SELECT nom, prenom, date_naissance, 
                                     <select class="bg-color-wh" multiple <?=count($userStructures)<=1?"disabled":""?> size='1'>
                                         <?php
                                         foreach ($userStructures as $s) {
-                                            echo "<option selected disabled>" . htmlspecialchars($s["name"]) . ($s["owner"] ? " (Responsable)":"") . "</option>";
+                                            echo "<option selected disabled>" . htmlspecialchars($s["nom"]) . ($s["estresponsable"] ? " (Responsable)":"") . "</option>";
                                         }
                                         ?>
                                     </select>

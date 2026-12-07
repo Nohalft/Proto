@@ -6,41 +6,41 @@ use sae\php\utils\LogEntry;
 /**
  * Give the list of all the Roles' IDs and names of a specified User.
  * @param PDO $bdd The connection to the database.
- * @param string $username The User's ID.
+ * @param string $userid The User's ID.
  * @return array The list of all the Roles of hte User.
  */
-function getUserRoles(PDO $bdd, string $username):array
+function getUserRoles(PDO $bdd, string $userid):array
 {
     return prepareAndExecute($bdd,"SELECT idrole, a.nom FROM roleutilisateur
                                          JOIN Attribut a ON idrole = idattribut
                                          WHERE utilisateur = ? AND a.typeattribut = 'role'",
-                                        [$username])->fetchAll();
+                                        [$userid])->fetchAll();
 }
 
 /**
  * Give the list of all the Status' IDs and names of a specified User.
  * @param PDO $bdd The connection to the database.
- * @param string $username The User's ID.
+ * @param string $userid The User's ID.
  * @return array The list of all the Roles of hte User.
  */
-function getUserStatus(PDO $bdd, string $username):array
+function getUserStatus(PDO $bdd, string $userid):array
 {
     return prepareAndExecute($bdd,"SELECT statut, s.nom FROM fichepersonnel fp
                                          JOIN Attribut s ON fp.statut = s.idattribut
                                          WHERE utilisateur = ? AND s.typeattribut = 'statut'",
-                                        [$username])->fetch();
+                                        [$userid])->fetch();
 }
 
 /**
  * Give the list of all the Roles' names of a specified User.
  * @param PDO $bdd The connection to the database.
- * @param string $username The User's ID.
+ * @param string $userid The User's ID.
  * @return array The list of all the Roles of hte User.
  */
-function getUserRolesName(PDO $bdd, string $username):array
+function getUserRolesName(PDO $bdd, string $userid):array
 {
     $rtn = array();
-    foreach (getUserRoles($bdd, $username) as $role) {
+    foreach (getUserRoles($bdd, $userid) as $role) {
         $rtn[] = $role['nom'];
     }
     return $rtn;
@@ -49,13 +49,13 @@ function getUserRolesName(PDO $bdd, string $username):array
 /**
  * Give the list of all the Roles' Ids of a specified User.
  * @param PDO $bdd The connection to the database.
- * @param string $username The User's ID.
+ * @param string $userid The User's ID.
  * @return array The list of all the Roles Ids of hte User.
  */
-function getUserRolesId(PDO $bdd, string $username):array
+function getUserRolesId(PDO $bdd, string $userid):array
 {
     $rtn = array();
-    foreach (getUserRoles($bdd, $username) as $role) {
+    foreach (getUserRoles($bdd, $userid) as $role) {
         $rtn[] = $role['idattribut'];
     }
     return $rtn;
@@ -64,42 +64,61 @@ function getUserRolesId(PDO $bdd, string $username):array
 /**
  * Give the current Status of a specified User.
  * @param PDO $bdd The connection to the database.
- * @param string $username The User's ID.
+ * @param string $userid The User's ID.
  * @return string The current Status of hte User.
  */
-function getUserStatusName(PDO $bdd, string $username):string
+function getUserStatusName(PDO $bdd, string $userid):string
 {
-    $res = getUserStatus($bdd, $username);
+    $res = getUserStatus($bdd, $userid);
     return $res ? $res[0]['nom'] : "";
 }
 
 /**
  * Give the current Status of a specified User.
  * @param PDO $bdd The connection to the database.
- * @param string $username The User's ID.
+ * @param string $userid The User's ID.
  * @return string The current Status id of hte User.
  */
-function getUserStatusId(PDO $bdd, string $username):string
+function getUserStatusId(PDO $bdd, string $userid):string
 {
-    $res = getUserStatus($bdd, $username);
+    $res = getUserStatus($bdd, $userid);
     return $res ? $res[0]['idattribut'] : "";
 }
 
 /**
- * Get the user affiliations as [[""=>], [""=>]] (for a specific structure if specified as [""=>])
+ * Get the user's affiliations as [[""=>], [""=>]] (for a specific structure if specified as [""=>])
  * @param PDO $bdd The connection to the database.
- * @param string $utilisateur The User's ID.
+ * @param string $userid The User's ID.
  * @param int|null $structure The Structure's ID (leave as is to get all affiliations).
- * @return array The user affiliations
+ * @return array The user's affiliations
  */
-function getUserAffiliations(PDO $bdd, string $utilisateur, ?int $structure = null): array
+function getUserAffiliations(PDO $bdd, string $userid, ?int $structure = null, bool $includeName = false): array
 {
-    $sql = "SELECT * FROM rattachement WHERE utilisateur = :uti";
+    $sql = "SELECT utilisateur, structure, estresponsable, date_fin FROM rattachement WHERE utilisateur = :uti";
+    if ($includeName) {
+        $sql = "SELECT utilisateur, structure, estresponsable, r.date_fin as date_fin, s.nom as nom FROM rattachement r JOIN structure s ON s.idstructure = r.structure WHERE utilisateur = :uti";
+    }
     if ($structure !== null) {
         $sql .= " AND structure = :stc";
-        return prepareAndExecute($bdd, $sql, ["uti" => $utilisateur, "stc" => $structure])->fetchAll(PDO::FETCH_ASSOC);
+        return prepareAndExecute($bdd, $sql, ["uti" => $userid, "stc" => $structure])->fetchAll(PDO::FETCH_ASSOC);
     }
-    return prepareAndExecute($bdd, $sql, ["uti" => $utilisateur])->fetchAll(PDO::FETCH_ASSOC);
+    return prepareAndExecute($bdd, $sql, ["uti" => $userid])->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Get the name's of all the user's affilations.
+ * @param PDO $bdd The connection to the database.
+ * @param string $userid The User's ID.
+ * @return array The user's affiliations names.
+ */
+function getUserAffiliationsName(PDO $bdd, string $userid): array
+{
+    $rtn = array();
+    foreach (getUserAffiliations($bdd, $userid) as $affiliation) {
+        $rtn[] = prepareAndExecute($bdd, "SELECT nom FROM structure WHERE idstructure = ?",
+                                    [$affiliation['structure']])->fetch()['nom'];
+    }
+    return $rtn;
 }
 
 /**

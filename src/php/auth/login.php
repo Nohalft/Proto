@@ -39,7 +39,7 @@ if (($_SERVER["REQUEST_METHOD"]??"") == "POST") {
 <!DOCTYPE html>
 <html lang="fr">
     <head>
-        <title>Authentification</title>
+        <title>Connection</title>
         <meta charset="UTF-8">
         <link rel="stylesheet" type="text/css" href="../../css/main_style/main.css">
         <link rel="stylesheet" type="text/css" href="../../css/main_style/class.css">

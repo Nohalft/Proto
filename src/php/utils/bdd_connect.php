@@ -8,9 +8,9 @@
  */
 $host = "localhost";
 $port = 5432;
-$dbname = "postgres";
+$dbname = "s301";
 $user = "postgres";
-$password = null;
+$password = "SQL2noha";
 
 try {
     $bdd = new PDO("pgsql:host=$host;port=$port;dbname=$dbname", $user, $password);

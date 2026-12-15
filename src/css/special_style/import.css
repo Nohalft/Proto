@@ -1,0 +1,17 @@
+/* Styles de la page d'import de publications (php/admin/import_publication.php) */
+.table-wrap { overflow-x: auto; width: 100%; }
+table.import { border-collapse: collapse; width: 100%; font-size: 0.9em; }
+table.import th, table.import td { border: 1px solid gray; padding: 4px 6px; text-align: left; vertical-align: top; }
+table.import th { background-color: rgb(200, 200, 200); }
+table.import tr.row-error td { background-color: rgb(253, 232, 232); color: rgb(110, 110, 110); }
+table.import tr.row-warning td { background-color: rgb(255, 247, 224); }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 0.85em; color: white; white-space: nowrap; }
+.badge-ok { background-color: rgb(46, 125, 50); }
+.badge-warning { background-color: rgb(230, 130, 0); }
+.badge-error { background-color: rgb(190, 30, 30); }
+.lvl-error { color: rgb(190, 30, 30); font-weight: bold; }
+.lvl-warning { color: rgb(190, 100, 0); font-weight: bold; }
+.lvl-info { color: rgb(90, 90, 90); }
+ul.issues { margin: 0; padding-left: 18px; }
+.msg-error { color: rgb(190, 30, 30); }
+.msg-ok { color: rgb(46, 125, 50); }

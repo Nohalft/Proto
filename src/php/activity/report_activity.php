@@ -13,14 +13,15 @@ $state_EmptyInputFormat = 1; // Une des deux dates n'est pas renseignée
 $state_InvalidPeriod = 2;    // La date de début est après la date de fin
 $state_noActivity = 3;       // CA 2 : aucune activité sur la période
 $state_success = 4;          // CA 1 : le rapport est généré
+$state_pdfError = 5;         // Le PDF n'a pas pu être créé sur le serveur
 
 $username = $_SESSION["username"] ?? null;
 $pageState = $state_default;
 
 // Si personne n'est connecté, on renvoie vers la page de connexion
-if ($username == null) {
-    header("Location: ../../index.php");
-    exit();
+if (!isset($_SESSION["username"])) {
+    header("Location: ../auth/login.php"); // adapte le chemin
+    exit;
 }
 
 // Valeurs par défaut : évite les variables non définies quand le formulaire n'est pas envoyé
@@ -33,9 +34,9 @@ $liste_activites = [];
 $nb_par_categorie = [];
 
 // ---------------------------------------------------------------------
-// 1. Traitement du formulaire (choix de la période)
+// 1. Traitement du formulaire (choix de la période ou téléchargement du rapport)
 // ---------------------------------------------------------------------
-if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["generer_rapport"])) {
+if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST" && (isset($_POST["generer_rapport"]) || isset($_POST["telecharger"]))) {
     $periode_debut = trim($_POST["periode_debut"] ?? "");
     $periode_fin   = trim($_POST["periode_fin"] ?? "");
 
@@ -79,12 +80,195 @@ if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST" &&
     }
 }
 
+// ---------------------------------------------------------------------
+// 2. Téléchargement du rapport en LaTeX (.tex) ou en PDF
+//    Le fichier est envoyé AVANT le HTML de la page, puis on s'arrête (exit).
+// ---------------------------------------------------------------------
+if ($pageState == $state_success && isset($_POST["telecharger"])) {
+    // Construction du document LaTeX (le même texte sert pour le .tex et pour le PDF)
+    // Les chaînes sont entre apostrophes : PHP ne transforme pas les \ du LaTeX.
+    $tex = '\documentclass[11pt,a4paper]{article}' . "\n";
+    $tex = $tex . '\usepackage[utf8]{inputenc}' . "\n";
+    $tex = $tex . '\usepackage[T1]{fontenc}' . "\n";
+    $tex = $tex . '\IfFileExists{french.ldf}{\usepackage[french]{babel}}{}' . "\n";
+    $tex = $tex . '\usepackage{lmodern}' . "\n";
+    $tex = $tex . '\usepackage[margin=2cm]{geometry}' . "\n";
+    $tex = $tex . '\usepackage{array}' . "\n";
+    $tex = $tex . '\usepackage{booktabs}' . "\n";
+    $tex = $tex . '\usepackage{longtable}' . "\n";
+    $tex = $tex . '\usepackage{lastpage}' . "\n";
+    $tex = $tex . '\usepackage{fancyhdr}' . "\n";
+    $tex = $tex . '\pagestyle{fancy}' . "\n";
+    $tex = $tex . '\fancyhf{}' . "\n";
+    $tex = $tex . '\lhead{Rapport d\'activités -- ' . latexEscape($fiche["prenom"] . " " . $fiche["nom"]) . '}' . "\n";
+    $tex = $tex . '\rhead{Du ' . displayDate($periode_debut) . ' au ' . displayDate($periode_fin) . '}' . "\n";
+    $tex = $tex . '\cfoot{Page \thepage\ / \pageref{LastPage}}' . "\n";
+    $tex = $tex . '\setlength{\parindent}{0pt}' . "\n";
+    // Colonne de largeur fixe, texte aligné à gauche
+    $tex = $tex . '\newcolumntype{P}[1]{>{\raggedright\arraybackslash\hspace{0pt}}p{#1}}' . "\n";
+    $tex = $tex . '\begin{document}' . "\n";
+
+    // Titre
+    $tex = $tex . '\begin{center}' . "\n";
+    $tex = $tex . '{\LARGE\bfseries Rapport d\'activités individuel}\\\\[0.4cm]' . "\n";
+    $tex = $tex . '{\large Période du ' . displayDate($periode_debut) . ' au ' . displayDate($periode_fin) . '}' . "\n";
+    $tex = $tex . '\end{center}' . "\n";
+
+    // En-tête du rapport
+    $tex = $tex . '\section*{Informations}' . "\n";
+    $tex = $tex . '\begin{tabular}{@{}>{\bfseries}l P{10cm}@{}}' . "\n";
+    $tex = $tex . 'Nom & ' . latexEscape($fiche["prenom"] . " " . $fiche["nom"]) . ' \\\\' . "\n";
+    $tex = $tex . 'Email & ' . latexEscape($fiche["email_pro"]) . ' \\\\' . "\n";
+    $tex = $tex . 'Statut actuel & ' . latexEscape($statut_courant) . ' \\\\' . "\n";
+    $tex = $tex . 'Structure(s) de rattachement & ' . (count($liste_structures) == 0 ? "Aucune" : latexEscape(implode(", ", $liste_structures))) . ' \\\\' . "\n";
+    $tex = $tex . 'Rapport généré le & ' . date("d/m/Y") . ' \\\\' . "\n";
+    $tex = $tex . '\end{tabular}' . "\n";
+
+    // Synthèse : nombre d'activités par catégorie
+    $tex = $tex . '\section*{Synthèse}' . "\n";
+    $tex = $tex . '\begin{tabular}{l r}' . "\n";
+    $tex = $tex . '\toprule' . "\n";
+    $tex = $tex . '\textbf{Catégorie} & \textbf{Nombre d\'activités} \\\\' . "\n";
+    $tex = $tex . '\midrule' . "\n";
+    foreach ($nb_par_categorie as $nom_categorie => $nombre) {
+        $tex = $tex . latexEscape($nom_categorie) . ' & ' . $nombre . ' \\\\' . "\n";
+    }
+    $tex = $tex . '\midrule' . "\n";
+    $tex = $tex . '\textbf{Total} & \textbf{' . count($liste_activites) . '} \\\\' . "\n";
+    $tex = $tex . '\bottomrule' . "\n";
+    $tex = $tex . '\end{tabular}' . "\n";
+
+    // Détail : un tableau par catégorie (longtable continue sur la page suivante si besoin)
+    $tex = $tex . '\section*{Détail des activités}' . "\n";
+    $tex = $tex . '\setlength{\tabcolsep}{4pt}' . "\n";
+    $entete = '\toprule' . "\n"
+            . '\textbf{Activité} & \textbf{Type} & \textbf{Début} & \textbf{Fin} & \textbf{Mon rôle} & \textbf{Précisions} \\\\' . "\n"
+            . '\midrule' . "\n";
+
+    $categorie_courante = "";
+    foreach ($liste_activites as $act) {
+        // On ouvre un nouveau tableau à chaque changement de catégorie
+        if ($act["categorie"] != $categorie_courante) {
+            if ($categorie_courante != "") {
+                $tex = $tex . '\bottomrule' . "\n" . '\end{longtable}}' . "\n";
+            }
+            $categorie_courante = $act["categorie"];
+            $tex = $tex . "\n" . '{\small' . "\n";
+            $tex = $tex . '\begin{longtable}{P{2.9cm} P{2.1cm} P{1.9cm} P{1.9cm} P{2.2cm} P{3.9cm}}' . "\n";
+            // Le nom de la catégorie est la 1re ligne du tableau : il ne reste pas seul en bas de page
+            $tex = $tex . '\multicolumn{6}{@{}l}{\normalsize\bfseries ' . latexEscape($categorie_courante) . '} \\\\[4pt]' . "\n";
+            $tex = $tex . $entete . '\endfirsthead' . "\n";
+            $tex = $tex . $entete . '\endhead' . "\n";
+        }
+
+        // Colonne "Précisions" : même contenu que dans la page
+        $precisions = [];
+        if (!is_null($act["tauxencadrement"])) {
+            $precisions[] = 'Encadrement : ' . latexEscape($act["tauxencadrement"]) . '\,\%';
+        }
+        if (!empty($act["nomcodirecteur"])) {
+            $precisions[] = 'Co-directeur : ' . latexEscape($act["nomcodirecteur"]) . ' (' . latexEscape($act["tauxcodirecteur"] ?? "0") . '\,\%)';
+        }
+        if (!empty($act["modefinancement"])) {
+            $precisions[] = latexEscape($act["modefinancement"]);
+        }
+        if (!empty($act["productionscientifique"])) {
+            $precisions[] = latexEscape($act["productionscientifique"]);
+        }
+
+        $tex = $tex . latexEscape($act["nomactivite"]) . ' & '
+                . latexEscape($act["nomtype"]) . ' & '
+                . displayDate($act["date_debut"]) . ' & '
+                . displayDate($act["date_fin"]) . ' & '
+                . latexEscape($act["role"] ?? "Non renseigné") . ' & '
+                . (count($precisions) == 0 ? "--" : implode(' \newline ', $precisions)) . ' \\\\' . "\n";
+    }
+    if ($categorie_courante != "") {
+        $tex = $tex . '\bottomrule' . "\n" . '\end{longtable}}' . "\n";
+    }
+
+    $tex = $tex . '\end{document}' . "\n";
+
+    $nom_fichier = "rapport_activites_" . $periode_debut . "_" . $periode_fin;
+
+    if ($_POST["telecharger"] == "tex") {
+        // Envoi du fichier .tex
+        header("Content-Type: application/x-tex; charset=UTF-8");
+        header('Content-Disposition: attachment; filename="' . $nom_fichier . '.tex"');
+        echo $tex;
+        exit();
+    }
+
+    if ($_POST["telecharger"] == "pdf") {
+        $pdf = null;
+
+        // Dossier temporaire unique : les rapports de deux utilisateurs ne se mélangent pas
+        $dossier = sys_get_temp_dir() . "/rapport_" . bin2hex(random_bytes(8));
+
+        if (function_exists("exec") && mkdir($dossier, 0700)) {
+            file_put_contents($dossier . "/rapport.tex", $tex);
+
+            // Compilation avec pdflatex, deux fois : la 2e donne le nombre total de pages ("Page 1 / 2")
+            $commande = "pdflatex -interaction=nonstopmode -halt-on-error -output-directory="
+                    . escapeshellarg($dossier) . " " . escapeshellarg($dossier . "/rapport.tex") . " 2>&1";
+            $sortie = [];
+            $code_retour = 1;
+            exec($commande, $sortie, $code_retour);
+            if ($code_retour == 0) {
+                exec($commande, $sortie, $code_retour);
+            }
+
+            if ($code_retour == 0 && file_exists($dossier . "/rapport.pdf")) {
+                $pdf = file_get_contents($dossier . "/rapport.pdf");
+            }
+
+            // Suppression des fichiers temporaires (.tex, .aux, .log, .pdf)
+            foreach (glob($dossier . "/*") as $fichier) {
+                unlink($fichier);
+            }
+            rmdir($dossier);
+        }
+
+        if ($pdf !== null) {
+            // Envoi du fichier .pdf
+            header("Content-Type: application/pdf");
+            header('Content-Disposition: attachment; filename="' . $nom_fichier . '.pdf"');
+            echo $pdf;
+            exit();
+        }
+
+        // pdflatex absent ou erreur : on réaffiche la page avec un message
+        $pageState = $state_pdfError;
+    }
+}
+
 // Petite fonction pour afficher une date au format jj/mm/aaaa
-function afficherDate($date) {
+function displayDate($date): string
+{
     if ($date == null) {
         return "Non spécifiée";
     }
     return date("d/m/Y", strtotime($date));
+}
+
+// Petite fonction pour protéger un texte avant de le mettre dans le LaTeX
+// (les caractères \ & % $ # _ { } ~ ^ ont un sens spécial et feraient planter la compilation)
+function latexEscape($texte): string
+{
+    $remplacements = [
+            "\\" => '\textbackslash{}',
+            "&"  => '\&',
+            "%"  => '\%',
+            "$"  => '\$',
+            "#"  => '\#',
+            "_"  => '\_',
+            "{"  => '\{',
+            "}"  => '\}',
+            "~"  => '\textasciitilde{}',
+            "^"  => '\textasciicircum{}',
+            "\n" => ' \newline '
+    ];
+    return strtr(str_replace("\r", "", (string)$texte), $remplacements);
 }
 ?>
 <!DOCTYPE html>
@@ -124,6 +308,8 @@ function afficherDate($date) {
             echo "<p>Aucune activité sur cette période : impossible de générer un rapport.</p>";
         } elseif ($pageState == $state_success) {
             echo "<p>Rapport généré !</p>";
+        } elseif ($pageState == $state_pdfError) {
+            echo "<p>Le PDF n'a pas pu être créé sur le serveur. Téléchargez la version LaTeX (.tex).</p>";
         }
         ?>
     </nav>
@@ -152,14 +338,14 @@ function afficherDate($date) {
             <?php if ($pageState == $state_noActivity): ?>
                 <!-- CA 2 : aucune activité sur la période -->
                 <p>Le système ne peut pas générer de rapport : vous n'avez aucune activité déclarée
-                    entre le <?= afficherDate($periode_debut) ?> et le <?= afficherDate($periode_fin) ?>.</p>
+                    entre le <?= displayDate($periode_debut) ?> et le <?= displayDate($periode_fin) ?>.</p>
             <?php endif; ?>
 
             <div class="horizontal-placeholder"></div>
         </article>
 
         <!-- ===================== Rapport (CA 1) ===================== -->
-        <?php if ($pageState == $state_success): ?>
+        <?php if ($pageState == $state_success || $pageState == $state_pdfError): ?>
             <article class="bg-color-lg d-flex flex-center flex-column sub-display">
                 <h2>Rapport d'activités individuel</h2>
 
@@ -171,7 +357,7 @@ function afficherDate($date) {
                     <p><strong>Structure(s) de rattachement :</strong>
                         <?= count($liste_structures) == 0 ? "Aucune" : htmlspecialchars(implode(", ", $liste_structures)) ?>
                     </p>
-                    <p><strong>Période :</strong> du <?= afficherDate($periode_debut) ?> au <?= afficherDate($periode_fin) ?></p>
+                    <p><strong>Période :</strong> du <?= displayDate($periode_debut) ?> au <?= displayDate($periode_fin) ?></p>
                     <p><strong>Rapport généré le :</strong> <?= date("d/m/Y") ?></p>
                 </div>
 
@@ -212,8 +398,8 @@ function afficherDate($date) {
                     <tr>
                         <td><?= htmlspecialchars($act["nomactivite"]) ?></td>
                         <td><?= htmlspecialchars($act["nomtype"]) ?></td>
-                        <td><?= afficherDate($act["date_debut"]) ?></td>
-                        <td><?= afficherDate($act["date_fin"]) ?></td>
+                        <td><?= displayDate($act["date_debut"]) ?></td>
+                        <td><?= displayDate($act["date_fin"]) ?></td>
                         <td><?= htmlspecialchars($act["role"] ?? "Non renseigné") ?></td>
                         <td>
                             <?php if (!is_null($act["tauxencadrement"])): ?>
@@ -240,8 +426,14 @@ function afficherDate($date) {
 
                 <div class="horizontal-placeholder"></div>
 
-                <!-- Impression ou enregistrement en PDF via le navigateur -->
-                <button type="button" onclick="window.print()">Imprimer / Enregistrer en PDF</button>
+                <!-- Téléchargement du rapport : la période est renvoyée dans des champs cachés -->
+                <form action="report_activity.php" method="post">
+                    <input type="hidden" name="periode_debut" value="<?= htmlspecialchars($periode_debut) ?>">
+                    <input type="hidden" name="periode_fin" value="<?= htmlspecialchars($periode_fin) ?>">
+
+                    <button type="submit" name="telecharger" value="pdf">Télécharger en PDF</button>
+                    <button type="submit" name="telecharger" value="tex">Télécharger en LaTeX (.tex)</button>
+                </form>
 
                 <div class="horizontal-placeholder"></div>
             </article>

@@ -2,39 +2,41 @@
 session_start();
 $_SESSION["__auth__"] = "../";
 require_once __DIR__ . "/../auth/check.php";
+require_once "../utils/bdd_connect.php";
+require_once "../utils/admin_utils.php";
+require_once "../utils/user_utils.php";
 
-require_once "../utils/bdd_connect.php"; require_once "../utils/admin_utils.php"; /**@var $bdd PDO*/
+/**
+ * @var $bdd PDO
+ */
+
 if (!hasPermission($bdd, $_SESSION["username"], 101)) {
     header("Location: panel.php");
 }
 
 $creationAttempt = false;
-$firstname = "";
+$firstname= "";
 $lastname = "";
-$id = "";
+$id       = "";
 $password = "";
 if (($_SERVER["REQUEST_METHOD"]??"") === "POST") {
     $creationAttempt = true;
-    $firstname = $_POST["first_name"]??"";
+    $firstname= $_POST["first_name"]??"";
     $lastname = $_POST["last_name"]??"";
 
 
-    $firstname = trim($firstname);
+    $firstname= trim($firstname);
     $lastname = trim($lastname);
-    $t = Transliterator::create('Any-Latin; Latin-ASCII; Lower(); [^a-z0-9_] Remove');
+    $t    = Transliterator::create('Any-Latin; Latin-ASCII; Lower(); [^a-z0-9_] Remove');
     $idFn = trim(preg_replace('/_+/', '_',  $t->transliterate(preg_replace('/[^\p{L}\p{N}_]+/u', '_', $firstname))), '_');
     $idLn = trim(preg_replace('/_+/', '_',  $t->transliterate(preg_replace('/[^\p{L}\p{N}_]+/u', '_', $lastname))), '_');
 
     if ($idFn && $idLn) {
-        require_once "../utils/general_utils.php";
-        require_once "../utils/bdd_connect.php";
-        /**@var $bdd PDO*/
-
-        $password = generatePassword();
-        $hash = password_hash($password, PASSWORD_DEFAULT);
-        $id = $idFn . "." . $idLn;
-        $actualId = $id;
-        $n = 1;
+        $password= generatePassword();
+        $hash    = password_hash($password, PASSWORD_DEFAULT);
+        $id      = $idFn . "." . $idLn;
+        $actualId= $id;
+        $n       = 1;
 
         //Save id as firstname.lastnameX where X is a number from 2 to positive integer limit if the user id already exist
         while (true) {
@@ -87,6 +89,7 @@ if (($_SERVER["REQUEST_METHOD"]??"") === "POST") {
                         echo "<div class='horizontal-placeholder'></div><a class='link-1 txt-color-bk' href='../personal_profile/view.php?viewing=". $id ."'>Voir la fiche</a>";
                     }?>
                 </nav>
+
                 <section class="bg-color-lg d-flex flex-left flex-column">
                     <h2 class="txt-center">Informations</h2>
                     <?php if ($creationAttempt) {
@@ -109,25 +112,26 @@ if (($_SERVER["REQUEST_METHOD"]??"") === "POST") {
                 <article class="bg-color-lg d-flex flex-center flex-column sub-display">
                     <h2 class="txt-center">Création de compte</h2>
 
-                    <form method="post" action="create_user.php">
-                        <div class="d-flex flex-center flex-row">
-                            <div>
+                    <form class="max-width" method="post" action="create_user.php">
+                        <div class="d-flex flex-center flex-column form-fields">
+                            <div class="d-flex flex-center flex-row">
                                 <label>
                                     Nom
                                     <input type="text" name="last_name" required value="<?=$lastname?>">
                                 </label>
-                            </div>
 
-                            <div class="vertical-placeholder"></div>
+                                <div class="vertical-placeholder"></div>
 
-                            <div>
                                 <label>
                                     Prénom
                                     <input type="text" name="first_name" required value="<?=$firstname?>">
                                 </label>
                             </div>
                         </div>
-                        <div class="d-flex flex-center flex-row">
+
+                        <div class="horizontal-placeholder"></div>
+
+                        <div>
                             <button type="submit">Créer le compte</button>
                         </div>
                     </form>

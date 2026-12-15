@@ -61,6 +61,7 @@ INSERT INTO MatriceDroit (idAttribut, idPerm) VALUES
     ('GRH', 101),
     ('GRH', 102),
     ('GRH', 201),
+    ('GRH', 202),
     ('GRH', 301);
 
 --Catalogue

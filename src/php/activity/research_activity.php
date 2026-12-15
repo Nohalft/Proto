@@ -97,15 +97,15 @@ if (!in_array($tri, ["date_asc", "nom_asc", "nom_desc", "type_asc"])) {
 // ---------------------------------------------------------------------
 // 5. Activité sélectionnée : détails, participants, personnes ajoutables
 // ---------------------------------------------------------------------
-$activite_choisie = null;
+$activite = null;
 $participants = [];
 $personnes_disponibles = [];
 
 if ($id_activite > 0) {
     // L’activité choisie (seulement si l’utilisateur y est relié).
-    $activite_choisie = getActivity($bdd, $id_activite, $username);
+    $activite = getActivity($bdd, $id_activite, $username);
 
-    if ($activite_choisie) {
+    if ($activite) {
         // Liste des participants à l’activité.
         $participants = getActivityParticipants($bdd, $id_activite);
 
@@ -117,7 +117,8 @@ if ($id_activite > 0) {
 }
 
 // Petite fonction pour afficher une date au format jj/mm/aaaa
-function afficherDate($date) {
+function displayDate($date): string
+{
     if ($date == null) {
         return "Non spécifiée";
     }
@@ -126,257 +127,219 @@ function afficherDate($date) {
 ?>
 <!DOCTYPE html>
 <html lang="fr">
-<head>
-    <title>Mes activités</title>
-    <meta charset="UTF-8">
-    <link rel="stylesheet" type="text/css" href="../../css/main_style/main.css">
-    <link rel="stylesheet" type="text/css" href="../../css/main_style/class.css">
-    <link rel="stylesheet" type="text/css" href="../../css/main_style/id.css">
-</head>
+    <head>
+        <title>Mes activités</title>
+        <meta charset="UTF-8">
+        <link rel="stylesheet" type="text/css" href="../../css/main_style/main.css">
+        <link rel="stylesheet" type="text/css" href="../../css/main_style/class.css">
+        <link rel="stylesheet" type="text/css" href="../../css/main_style/id.css">
+    </head>
 
-<body class="bg-color-wh d-flex flex-1 flex-column">
-<?php include "../utils/main_header.html"; ?>
+    <body class="bg-color-wh d-flex flex-1 flex-column">
+    <?php include "../utils/main_header.html"; ?>
 
-<h1 class="txt-center">Mes activités</h1>
+    <h1 class="txt-center">Mes activités</h1>
 
-<section id="main" class="bg-color-wh d-flex flex-1 flex-center flex-row">
-    <div class="horizontal-placeholder"></div>
-    <div class="vertical-placeholder"></div>
+    <section id="main" class="bg-color-wh d-flex flex-1 flex-center flex-row">
+        <div class="horizontal-placeholder"></div>
+        <div class="vertical-placeholder"></div>
 
-    <nav id="side-menu" class="bg-color-lg d-flex flex-left flex-column">
-        <h2 class="txt-center">Navigation</h2>
+        <nav id="side-menu" class="bg-color-lg d-flex flex-left flex-column">
+            <h2 class="txt-center">Navigation</h2>
 
-        <a class='link-1 txt-color-bk' href='declare_activity.php'>Déclarer une activité</a>
-        <a class='link-1 txt-color-bk' href='modify_activity.php'>Modifier une activité</a>
-        <a class='link-1 txt-color-bk' href='research_activity.php'>Réinitialiser la recherche</a>
+            <a class='link-1 txt-color-bk' href='declare_activity.php'>Déclarer une activité</a>
+            <a class='link-1 txt-color-bk' href='modify_activity.php'>Modifier une activité</a>
+            <a class='link-1 txt-color-bk' href='research_activity.php'>Réinitialiser la recherche</a>
 
-        <h2 class="txt-center">Informations</h2>
+            <h2 class="txt-center">Informations</h2>
 
-        <p><?= count($liste_activites) ?> activité(s) trouvée(s)</p>
-        <?php
-        if ($pageState == $state_success) {
-            echo "<p>Co-participant ajouté !</p>";
-        } elseif ($pageState == $state_missingRole) {
-            echo "<p>Vous avez oublié de choisir un rôle pour le co-participant. Merci de l'ajouter.</p>";
-        } elseif ($pageState == $state_missingUser) {
-            echo "<p>Veuillez choisir un co-participant</p>";
-        } elseif ($pageState == $state_alreadyLinked) {
-            echo "<p>Cette personne participe déjà à l'activité</p>";
-        } elseif ($pageState == $state_notAllowed) {
-            echo "<p>Vous n'avez pas accès à cette activité</p>";
-        }
-        ?>
-    </nav>
+            <p><?= count($liste_activites) ?> activité(s) trouvée(s)</p>
+            <?php
+            if ($pageState == $state_success) {
+                echo "<p>Co-participant ajouté !</p>";
+            } elseif ($pageState == $state_missingRole) {
+                echo "<p>Vous avez oublié de choisir un rôle pour le co-participant. Merci de l'ajouter.</p>";
+            } elseif ($pageState == $state_missingUser) {
+                echo "<p>Veuillez choisir un co-participant</p>";
+            } elseif ($pageState == $state_alreadyLinked) {
+                echo "<p>Cette personne participe déjà à l'activité</p>";
+            } elseif ($pageState == $state_notAllowed) {
+                echo "<p>Vous n'avez pas accès à cette activité</p>";
+            }
+            ?>
+        </nav>
 
-    <div class="vertical-placeholder"></div>
+        <div class="vertical-placeholder"></div>
 
-    <section class="bg-color-wh d-flex flex-center flex-column display">
+        <section class="bg-color-wh d-flex flex-center flex-column display">
 
-        <!-- ===================== Filtres et tri ===================== -->
-        <article class="bg-color-lg d-flex flex-center flex-column sub-display">
-            <h2>Rechercher, filtrer et trier</h2>
+            <!-- ===================== Filtres et tri ===================== -->
+            <article class="bg-color-lg d-flex flex-center flex-column sub-display">
+                <h2>Rechercher, filtrer et trier</h2>
 
-            <form action="research_activity.php" method="get">
-                <div>
-                    <label>Nom de l'activité :
-                        <input type="text" name="recherche" value="<?= htmlspecialchars($recherche) ?>" placeholder="ex. thèse">
-                    </label>
-                </div>
+                <form class="max-width" action="research_activity.php" method="get">
+                    <div class="d-flex flex-center flex-column form-fields">
+                        <div class="d-flex flex-center flex-row">
+                            <label>Nom de l'activité :
+                                <input type="text" name="recherche" value="<?= htmlspecialchars($recherche) ?>" placeholder="ex. thèse">
+                            </label>
 
-                <div>
-                    <label>Type d'activité :
-                        <select name="type">
-                            <option value="">-- Tous les types --</option>
-                            <?php
-                            $categorie_courante = "";
-                            foreach ($list_types as $t) {
-                                // On ouvre un nouveau groupe à chaque changement de catégorie
-                                if ($t["categorie"] != $categorie_courante) {
+                            <div class="vertical-placeholder"></div>
+
+                            <label>Type d'activité :
+                                <select name="type">
+                                    <option value="">-- Tous les types --</option>
+                                    <?php
+                                    $categorie_courante = "";
+                                    foreach ($list_types as $t) {
+                                        // On ouvre un nouveau groupe à chaque changement de catégorie
+                                        if ($t["categorie"] != $categorie_courante) {
+                                            if ($categorie_courante != "") {
+                                                echo "</optgroup>";
+                                            }
+                                            $categorie_courante = $t["categorie"];
+                                            echo '<optgroup label="' . htmlspecialchars($categorie_courante) . '">';
+                                        }
+                                        ?>
+                                        <option value="<?= $t["idcatalogue"] ?>" <?= ($type == $t["idcatalogue"]) ? "selected" : "" ?>>
+                                            <?= htmlspecialchars($t["nomtype"]) ?>
+                                        </option>
+                                        <?php
+                                    }
                                     if ($categorie_courante != "") {
                                         echo "</optgroup>";
                                     }
-                                    $categorie_courante = $t["categorie"];
-                                    echo '<optgroup label="' . htmlspecialchars($categorie_courante) . '">';
-                                }
-                                ?>
-                                <option value="<?= $t["idcatalogue"] ?>" <?= ($type == $t["idcatalogue"]) ? "selected" : "" ?>>
-                                    <?= htmlspecialchars($t["nomtype"]) ?>
-                                </option>
-                                <?php
-                            }
-                            if ($categorie_courante != "") {
-                                echo "</optgroup>";
-                            }
-                            ?>
-                        </select>
-                    </label>
-                </div>
+                                    ?>
+                                </select>
+                            </label>
+                        </div>
 
-                <div>
-                    <label>Début entre le :
-                        <input type="date" name="date_min" value="<?= htmlspecialchars($date_min) ?>">
-                    </label>
-                    <label>et le :
-                        <input type="date" name="date_max" value="<?= htmlspecialchars($date_max) ?>">
-                    </label>
-                </div>
+                        <div class="d-flex flex-center flex-row">
+                            <label>Début entre le :
+                                <input type="date" name="date_min" value="<?= htmlspecialchars($date_min) ?>">
+                            </label>
 
-                <div>
-                    <label>Statut :
-                        <select name="statut">
-                            <option value="">-- Tous --</option>
-                            <option value="en_cours" <?= ($statut == "en_cours") ? "selected" : "" ?>>En cours</option>
-                            <option value="termine" <?= ($statut == "termine") ? "selected" : "" ?>>Terminée</option>
-                            <option value="a_venir" <?= ($statut == "a_venir") ? "selected" : "" ?>>À venir</option>
-                        </select>
-                    </label>
-                </div>
+                            <div class="vertical-placeholder"></div>
 
-                <div>
-                    <label>Trier par :
-                        <select name="tri">
-                            <option value="date_desc" <?= ($tri == "date_desc") ? "selected" : "" ?>>Date (plus récente d'abord)</option>
-                            <option value="date_asc" <?= ($tri == "date_asc") ? "selected" : "" ?>>Date (plus ancienne d'abord)</option>
-                            <option value="nom_asc" <?= ($tri == "nom_asc") ? "selected" : "" ?>>Nom (A → Z)</option>
-                            <option value="nom_desc" <?= ($tri == "nom_desc") ? "selected" : "" ?>>Nom (Z → A)</option>
-                            <option value="type_asc" <?= ($tri == "type_asc") ? "selected" : "" ?>>Type</option>
-                        </select>
-                    </label>
-                </div>
+                            <label>et le :
+                                <input type="date" name="date_max" value="<?= htmlspecialchars($date_max) ?>">
+                            </label>
+                        </div>
 
-                <button type="submit">Rechercher</button>
-            </form>
+                        <div>
+                            <label>Statut :
+                                <select name="statut">
+                                    <option value="">-- Tous --</option>
+                                    <option value="en_cours"<?= ($statut == "en_cours") ? "selected" : "" ?>>En cours</option>
+                                    <option value="termine" <?= ($statut == "termine") ? "selected" : "" ?>>Terminée</option>
+                                    <option value="a_venir" <?= ($statut == "a_venir") ? "selected" : "" ?>>À venir</option>
+                                </select>
+                            </label>
+                        </div>
 
-            <div class="horizontal-placeholder"></div>
-        </article>
+                        <div>
+                            <label>Trier par :
+                                <select name="tri">
+                                    <option value="date_desc"<?= ($tri == "date_desc") ? "selected" : "" ?>>Date (plus récente d'abord)</option>
+                                    <option value="date_asc" <?= ($tri == "date_asc") ? "selected" : "" ?>>Date (plus ancienne d'abord)</option>
+                                    <option value="nom_asc"  <?= ($tri == "nom_asc") ? "selected" : "" ?>>Nom (A → Z)</option>
+                                    <option value="nom_desc" <?= ($tri == "nom_desc") ? "selected" : "" ?>>Nom (Z → A)</option>
+                                    <option value="type_asc" <?= ($tri == "type_asc") ? "selected" : "" ?>>Type</option>
+                                </select>
+                            </label>
+                        </div>
+                    </div>
 
-        <!-- ===================== Liste des activités ===================== -->
-        <article class="bg-color-lg d-flex flex-center flex-column sub-display">
-            <h2>Résultats</h2>
+                    <div class="horizontal-placeholder"></div>
 
-            <?php if (count($liste_activites) == 0): ?>
-                <!-- CA 2 : aucune activité ne correspond -->
-                <p>Aucune activité ne correspond aux critères recherchés.</p>
-            <?php else: ?>
-                <!-- CA 1 : les activités correspondantes, dans l'ordre demandé -->
-                <table>
-                    <tr>
-                        <th>Nom</th>
-                        <th>Type</th>
-                        <th>Début</th>
-                        <th>Fin</th>
-                        <th>Statut</th>
-                        <th>Mon rôle</th>
-                        <th></th>
-                    </tr>
-                    <?php foreach ($liste_activites as $act): ?>
-                        <tr>
-                            <td><?= htmlspecialchars($act["nomactivite"]) ?></td>
-                            <td><?= htmlspecialchars($act["nomtype"]) ?></td>
-                            <td><?= afficherDate($act["date_debut"]) ?></td>
-                            <td><?= afficherDate($act["date_fin"]) ?></td>
-                            <td><?= htmlspecialchars($act["statut"]) ?></td>
-                            <td><?= htmlspecialchars($act["role"] ?? "Non renseigné") ?></td>
-                            <td>
-                                <a class="link-1 txt-color-bk" href="<?= htmlspecialchars($lien_base . "&id_activite=" . $act["idactivite"]) ?>">Voir</a>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                </table>
-            <?php endif; ?>
+                    <div>
+                        <button type="submit">Rechercher</button>
+                    </div>
+                </form>
 
-            <div class="horizontal-placeholder"></div>
-        </article>
+                <div class="horizontal-placeholder"></div>
+            </article>
 
-        <!-- ===================== Détail de l'activité choisie ===================== -->
-        <?php if ($activite_choisie): ?>
+            <!-- ===================== Liste des activités ===================== -->
             <article class="bg-color-lg d-flex flex-center flex-column sub-display">
-                <h2>Récapitulatif de l'activité</h2>
+                <h2>Résultats</h2>
 
-                <div>
-                    <p><strong>Numéro d'activité (ID) :</strong> <?= htmlspecialchars($activite_choisie["idactivite"]) ?></p>
-                    <p><strong>Nom de l'activité :</strong> <?= htmlspecialchars($activite_choisie["nomactivite"]) ?></p>
-                    <p><strong>Type d'activité :</strong> <?= htmlspecialchars($activite_choisie["nomtype"]) ?></p>
-                    <p><strong>Catégorie :</strong> <?= htmlspecialchars($activite_choisie["categorie"]) ?></p>
-                    <p><strong>Date de début :</strong> <?= afficherDate($activite_choisie["date_debut"]) ?></p>
-                    <p><strong>Date de fin :</strong> <?= afficherDate($activite_choisie["date_fin"]) ?></p>
-
-                    <?php if (!is_null($activite_choisie["tauxencadrement"])): ?>
-                        <p><strong>Taux d'encadrement :</strong> <?= htmlspecialchars($activite_choisie["tauxencadrement"]) ?>%</p>
-                    <?php endif; ?>
-
-                    <?php if (!empty($activite_choisie["nomcodirecteur"])): ?>
-                        <p><strong>Co-directeur :</strong> <?= htmlspecialchars($activite_choisie["nomcodirecteur"]) ?></p>
-                        <p><strong>Taux du co-directeur :</strong> <?= htmlspecialchars($activite_choisie["tauxcodirecteur"] ?? "0") ?>%</p>
-                    <?php endif; ?>
-
-                    <?php if (!empty($activite_choisie["modefinancement"])): ?>
-                        <p><strong>Financement / Source / Organisme :</strong> <?= htmlspecialchars($activite_choisie["modefinancement"]) ?></p>
-                    <?php endif; ?>
-
-                    <?php if (!empty($activite_choisie["productionscientifique"])): ?>
-                        <p><strong>Production scientifique / Description :</strong><br><?= nl2br(htmlspecialchars($activite_choisie["productionscientifique"])) ?></p>
-                    <?php endif; ?>
-
-                    <p><strong>Participants :</strong></p>
-                    <ul>
-                        <?php foreach ($participants as $p): ?>
-                            <li>
-                                <?= htmlspecialchars($p["prenom"] . " " . $p["nom"]) ?>
-                                (<?= htmlspecialchars($p["role"] ?? "Rôle non renseigné") ?>)
-                            </li>
-                        <?php endforeach; ?>
-                    </ul>
-                </div>
-
-                <h2>Rattacher un co-participant</h2>
-
-                <?php if (count($personnes_disponibles) == 0): ?>
-                    <p>Tous les membres actifs participent déjà à cette activité.</p>
+                <?php if (count($liste_activites) == 0): ?>
+                    <p>Aucune activité ne correspond aux critères recherchés.</p>
                 <?php else: ?>
-                    <form action="<?= htmlspecialchars($lien_base . "&id_activite=" . $activite_choisie["idactivite"]) ?>" method="post">
-                        <div>
-                            <label>Co-participant :
-                                <select name="co_participant">
-                                    <option value="">-- Choisir une personne --</option>
-                                    <?php foreach ($personnes_disponibles as $pers): ?>
-                                        <option value="<?= htmlspecialchars($pers["utilisateur"]) ?>" <?= (isset($_POST["co_participant"]) && $_POST["co_participant"] === $pers["utilisateur"]) ? "selected" : "" ?>>
-                                            <?= htmlspecialchars($pers["nom"] . " " . $pers["prenom"]) ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </label>
-                        </div>
-
-                        <div>
-                            <label>Son rôle dans l'activité :
-                                <select name="role_co">
-                                    <option value="">-- Choisir un rôle --</option>
-                                    <?php foreach ($roles_participation as $role): ?>
-                                        <option value="<?= htmlspecialchars($role["idattribut"]) ?>" <?= (isset($_POST["role_co"]) && $_POST["role_co"] === $role["idattribut"]) ? "selected" : "" ?>>
-                                            <?= htmlspecialchars($role["nom"]) ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </label>
-                            <?php if ($pageState == $state_missingRole): ?>
-                                <p>Vous avez oublié de mettre un rôle, merci de l'ajouter.</p>
-                            <?php endif; ?>
-                        </div>
-
-                        <button type="submit" name="ajouter_participant" value="1">Ajouter le co-participant</button>
-                    </form>
+                    <table>
+                        <tr>
+                            <th>Nom</th>
+                            <th>Type</th>
+                            <th>Début</th>
+                            <th>Fin</th>
+                            <th>Statut</th>
+                            <th>Mon rôle</th>
+                            <th></th>
+                        </tr>
+                        <?php foreach ($liste_activites as $act): ?>
+                            <tr>
+                                <td><?= htmlspecialchars($act["nomactivite"]) ?></td>
+                                <td><?= htmlspecialchars($act["nomtype"]) ?></td>
+                                <td><?= displayDate($act["date_debut"]) ?></td>
+                                <td><?= displayDate($act["date_fin"]) ?></td>
+                                <td><?= htmlspecialchars($act["statut"]) ?></td>
+                                <td><?= htmlspecialchars($act["role"] ?? "Non renseigné") ?></td>
+                                <td class="placeholder">
+                                    <a class="link-2 txt-color-bk" href="<?= htmlspecialchars($lien_base . "&id_activite=" . $act["idactivite"]) ?>">Voir</a>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </table>
                 <?php endif; ?>
 
                 <div class="horizontal-placeholder"></div>
             </article>
-        <?php endif; ?>
 
+            <!-- ===================== Détail de l'activité choisie ===================== -->
+            <?php if ($activite): ?>
+                <article class="bg-color-lg d-flex flex-center flex-column sub-display">
+                    <h2>Récapitulatif de l'activité</h2>
+
+                    <div>
+                        <strong>Numéro d'activité (ID) :</strong>
+                        <?= htmlspecialchars($activite["idactivite"]) ?>
+                        <div class="horizontal-placeholder"></div>
+
+                        <?php include "./view/activity.php";?>
+
+                        <strong>Participants :</strong>
+                        <ul>
+                            <?php foreach ($participants as $p): ?>
+                                <li>
+                                    <?= htmlspecialchars($p["prenom"] . " " . $p["nom"]) ?>
+                                    (<?= htmlspecialchars($p["role"] ?? "Rôle non renseigné") ?>)
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+
+                    <?php include "./view/addParticipation.php";?>
+
+                    <form class="max-width" action="modify_activity.php" method="post">
+                        <input type="hidden" name="id_activite" value="<?= htmlspecialchars($activite['idactivite']) ?>">
+
+                        <div class="horizontal-placeholder"></div>
+
+                        <div>
+                            <button type="submit">Modifier</button>
+                        </div>
+                    </form>
+
+                    <div class="horizontal-placeholder"></div>
+                </article>
+            <?php endif; ?>
+
+        </section>
+
+        <div class="vertical-placeholder"></div>
     </section>
 
-    <div class="vertical-placeholder"></div>
-</section>
-
-<?php include "../utils/main_footer.html"; ?>
-</body>
+    <?php include "../utils/main_footer.html"; ?>
+    </body>
 </html>

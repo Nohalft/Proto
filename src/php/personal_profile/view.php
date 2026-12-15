@@ -69,37 +69,33 @@ $personalProfile = getUserProfile($bdd, $viewing);
                 <article class="bg-color-lg d-flex flex-center flex-column sub-display">
                     <h2 class="txt-left">Identité</h2>
 
-                    <form method="post" action="<?=$editingIdentity?'update_section.php':'view.php'?>">
-                        <div class="d-flex flex-center flex-row">
+                    <form class="max-width" method="post" action="<?=$editingIdentity?'update_section.php':'view.php'?>">
+                        <div class="d-flex flex-center flex-column form-fields">
                             <input type="hidden" value="identity" name="section">
                             <input type="hidden" value="<?=$viewing?>" name="viewing">
-
-                            <div>
+                            <div class="d-flex flex-center flex-row">
                                 <label>
                                     Nom
                                     <input class="bg-color-wh" type="text" name="last_name" value="<?=htmlspecialchars($personalProfile["nom"]??'')?>" <?=$disabledIdentity?>>
                                 </label>
-                            </div>
 
-                            <div class="vertical-placeholder"></div>
-
-                            <div>
+                                <div class="vertical-placeholder"></div>
                                 <label>
                                     Prénom
                                     <input class="bg-color-wh" type="text" name="first_name" value="<?=htmlspecialchars($personalProfile["prenom"]??'')?>" <?=$disabledIdentity?>>
                                 </label>
-                            </div>
 
-                            <div class="vertical-placeholder"></div>
+                                <div class="vertical-placeholder"></div>
 
-
-                            <div>
                                 <label>
                                     Date de naissance
                                     <input class="bg-color-wh" type="date" name="birth_date" value="<?=htmlspecialchars($personalProfile["date_naissance"]??'')?>" <?=$disabledIdentity?>>
                                 </label>
                             </div>
                         </div>
+
+                        <div class="horizontal-placeholder"></div>
+
                         <div class="d-flex flex-center flex-row">
                             <?php if ($editingIdentity) {
                                 echo "<button type='submit'>Confirmer</button><div class='vertical-placeholder'></div><button type='submit' name='cancel' value='1'>Annuler</button>";
@@ -114,27 +110,27 @@ $personalProfile = getUserProfile($bdd, $viewing);
                 <article class="bg-color-lg d-flex flex-center flex-column sub-display">
                     <h2 class="txt-left">Contacts</h2>
 
-                    <form method="post" action="<?=$editingContacts?'update_section.php':'view.php'?>">
-                        <div class="d-flex flex-center flex-row">
+                    <form class="max-width" method="post" action="<?=$editingContacts?'update_section.php':'view.php'?>">
+                        <div class="d-flex flex-center flex-column form-fields">
                             <input type="hidden" value="contacts" name="section">
                             <input type="hidden" value="<?=$viewing?>" name="viewing">
 
-                            <div>
+                            <div class="d-flex flex-center flex-row">
                                 <label>
                                     Téléphone
                                     <input class="bg-color-wh" type="tel" name="tel" value="<?=htmlspecialchars($personalProfile["telephone"]??'')?>" <?=$disabledContacts?>>
                                 </label>
-                            </div>
 
-                            <div class="vertical-placeholder"></div>
+                             <div class="vertical-placeholder"></div>
 
-                            <div>
                                 <label>
                                     E-mail professionnel
                                     <input class="bg-color-wh" type="email" name="email" value="<?=htmlspecialchars($personalProfile["email_pro"]??'')?>" disabled>
                                 </label>
                             </div>
                         </div>
+
+                        <div class="horizontal-placeholder"></div>
 
                         <div class="d-flex flex-center flex-row">
                             <?php if ($editingContacts) {
@@ -147,17 +143,18 @@ $personalProfile = getUserProfile($bdd, $viewing);
 
                     <div class="horizontal-placeholder"></div>
                 </article>
+
                 <article class="bg-color-lg d-flex flex-center flex-column sub-display">
                     <h2 class="txt-left">Accès</h2>
 
 
-                    <form id="access" method="post" action="<?=$editingAccess?'update_section.php':'view.php#access'?>">
-                        <input type="hidden" value="access" name="section">
-                        <input type="hidden" value="<?=$viewing?>" name="viewing">
-                        <input type="hidden" value="access" name="hash">
+                    <form class="max-width" id="access" method="post" action="<?=$editingAccess?'update_section.php':'view.php#access'?>">
+                        <div class="d-flex flex-center flex-column form-fields">
+                            <input type="hidden" value="access" name="section">
+                            <input type="hidden" value="<?=$viewing?>" name="viewing">
+                            <input type="hidden" value="access" name="hash">
 
-                        <div class="d-flex flex-center flex-row">
-                            <div>
+                            <div class="d-flex flex-center flex-row">
                                 <label>
                                     Rôles
                                     <select class="bg-color-wh" name="role[]" multiple <?=count($userRoles)<=1?$disabledRoles:""?> size='1'>
@@ -168,11 +165,9 @@ $personalProfile = getUserProfile($bdd, $viewing);
                                         ?>
                                     </select>
                                 </label>
-                            </div>
 
-                            <div class="vertical-placeholder"></div>
+                                <div class="vertical-placeholder"></div>
 
-                            <div>
                                 <label>
                                     Statut
                                     <select class="bg-color-wh" name="statut" <?=$disabledStatus?>>
@@ -186,10 +181,8 @@ $personalProfile = getUserProfile($bdd, $viewing);
                                     </select>
                                 </label>
                             </div>
-                        </div>
 
-                        <div class="d-flex flex-center flex-row">
-                            <div>
+                            <div class="d-flex flex-center flex-row">
                                 <label>
                                     Rattachements
                                     <select class="bg-color-wh" multiple <?=count($userStructures)<=1?"disabled":""?> size='1'>
@@ -200,17 +193,17 @@ $personalProfile = getUserProfile($bdd, $viewing);
                                         ?>
                                     </select>
                                 </label>
-                            </div>
 
-                            <div class="vertical-placeholder"></div>
+                                <div class="vertical-placeholder"></div>
 
-                            <div>
                                 <label>
                                     Quotité (%)
                                     <input type="number" min="0" max="100" step="1" name="quota" value="<?=$quota?>" <?=$disabledStatus?>>
                                 </label>
                             </div>
                         </div>
+
+                        <div class="horizontal-placeholder"></div>
 
                         <div class="d-flex flex-center flex-row">
                             <?php if ($editingAccess) {

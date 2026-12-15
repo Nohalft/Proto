@@ -4,3 +4,4 @@
 /.idea/inspectionProfiles/Project_Default.xml
 /.idea/dictionaries/project.xml
 /vendor/
+/src/php/utils/bdd_connect.php

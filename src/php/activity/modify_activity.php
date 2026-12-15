@@ -15,15 +15,9 @@ $pageState = $state_default;
 $liste_activite = getUserActivities($bdd, $username);
 
 $activite_selectionnee = null;
-$id_activite_choisie = "";
 
 if (isset($_POST["id_activite"])) {
-    $id_activite_choisie = trim($_POST["id_activite"]);
-}
-
-if ($id_activite_choisie != "") {
-    // L’activité sélectionnée (seulement si l'utilisateur y participe).
-    $activite_selectionnee = getActivity($bdd, (int)$id_activite_choisie, $username);
+    $activite_selectionnee = getActivity($bdd, (int)trim($_POST["id_activite"]), $username);
 }
 
 if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["modifier_activite"])) {
@@ -140,62 +134,61 @@ if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST" &&
 ?>
 <!DOCTYPE html>
 <html lang="fr">
-<head>
-    <title>Modifier une activité</title>
-    <meta charset="UTF-8">
-    <link rel="stylesheet" type="text/css" href="../../css/main_style/main.css">
-    <link rel="stylesheet" type="text/css" href="../../css/main_style/class.css">
-    <link rel="stylesheet" type="text/css" href="../../css/main_style/id.css">
-</head>
+    <head>
+        <title>Modifier une activité</title>
+        <meta charset="UTF-8">
+        <link rel="stylesheet" type="text/css" href="../../css/main_style/main.css">
+        <link rel="stylesheet" type="text/css" href="../../css/main_style/class.css">
+        <link rel="stylesheet" type="text/css" href="../../css/main_style/id.css">
+    </head>
 
-<body class="bg-color-wh d-flex flex-1 flex-column">
-<?php include "../utils/main_header.html"; ?>
+    <body class="bg-color-wh d-flex flex-1 flex-column">
+    <?php include "../utils/main_header.html"; ?>
 
-<h1 class="txt-center">Modifier une activité</h1>
+    <h1 class="txt-center">Modifier une activité</h1>
 
-<section id="main" class="bg-color-wh d-flex flex-1 flex-center flex-row">
-    <div class="horizontal-placeholder"></div>
-    <div class="vertical-placeholder"></div>
+    <section id="main" class="bg-color-wh d-flex flex-1 flex-center flex-row">
+        <div class="horizontal-placeholder"></div>
+        <div class="vertical-placeholder"></div>
 
-    <nav id="side-menu" class="bg-color-lg d-flex flex-left flex-column">
-        <h2 class="txt-center">Navigation</h2>
+        <nav id="side-menu" class="bg-color-lg d-flex flex-left flex-column">
+            <h2 class="txt-center">Navigation</h2>
 
-        <a class='link-1 txt-color-bk' href='research_activity.php'>Chercher une activité</a>
-        <a class='link-1 txt-color-bk' href='declare_activity.php'>Déclarer une activité</a>
+            <a class='link-1 txt-color-bk' href='research_activity.php'>Chercher une activité</a>
+            <a class='link-1 txt-color-bk' href='declare_activity.php'>Déclarer une activité</a>
 
-        <h2 class="txt-center">Informations</h2>
+            <h2 class="txt-center">Informations</h2>
 
-        <?php
-        if ($pageState == $state_EmptyInputFormat) {
-            echo "<p>Champ invalide : renseignez au moins un champ à modifier.</p>";
-        }
-        elseif ($pageState == $state_DupplicateIssue) {
-            echo "<p>Aucune modification effectuée !</p>";
-        }
-        elseif ($pageState == $state_success) {
-            echo "<p>Activité modifiée !</p>";
-            if (isset($ancienne_valeur)) {
-                echo "<p>" . htmlspecialchars($ancienne_valeur) . "</p>";
+            <?php
+            if ($pageState == $state_EmptyInputFormat) {
+                echo "<p>Champ invalide : renseignez au moins un champ à modifier.</p>";
             }
-        }
-        ?>
-    </nav>
+            elseif ($pageState == $state_DupplicateIssue) {
+                echo "<p>Aucune modification effectuée !</p>";
+            }
+            elseif ($pageState == $state_success) {
+                echo "<p>Activité modifiée !</p>";
+                if (isset($ancienne_valeur)) {
+                    echo "<p>" . htmlspecialchars($ancienne_valeur) . "</p>";
+                }
+            }
+            ?>
+        </nav>
 
-    <div class="vertical-placeholder"></div>
+        <div class="vertical-placeholder"></div>
 
-    <section class="bg-color-wh d-flex flex-center flex-column display">
-        <article class="bg-color-lg d-flex flex-center flex-column sub-display">
-            <h2 class="txt-center">Modification</h2>
+        <section class="bg-color-wh d-flex flex-center flex-column display">
+            <article class="bg-color-lg d-flex flex-center flex-column sub-display">
+                <h2 class="txt-center">Modification</h2>
 
-            <div>
-                <form action="modify_activity.php" method="post">
+                <form class="max-width" action="modify_activity.php" method="post">
                     <div>
                         <label>
                             Activité :
                             <select name="id_activite">
                                 <option value=""> -- Choisissez l'activité --</option>
                                 <?php foreach ($liste_activite as $activite) { ?>
-                                    <option value="<?= htmlspecialchars($activite['idactivite']) ?>" <?php if ($id_activite_choisie == $activite['idactivite']) { echo "selected"; } ?>>
+                                    <option value="<?= htmlspecialchars($activite['idactivite']) ?>" <?php if ($activite_selectionnee['idactivite'] == $activite['idactivite']) { echo "selected"; } ?>>
                                         <?= htmlspecialchars($activite['nomactivite']) ?> (<?= htmlspecialchars($activite['nomtype']) ?>)
                                     </option>
                                 <?php } ?>
@@ -203,190 +196,22 @@ if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST" &&
                         </label>
                     </div>
 
-                    <button type="submit">Sélectionner</button>
+                    <div class="horizontal-placeholder"></div>
+
+                    <div>
+                        <button type="submit">Sélectionner</button>
+                    </div>
                 </form>
-            </div>
 
-            <?php if ($activite_selectionnee) { ?>
-                <div>
-                    <p>Remplissez uniquement les champs que vous souhaitez modifier (laissez les autres vides pour conserver leur valeur actuelle).</p>
+                <?php include "./view/modify.php"; ?>
 
-                    <form action="modify_activity.php" method="post">
-                        <input type="hidden" name="id_activite" value="<?= htmlspecialchars($activite_selectionnee['idactivite']) ?>">
+                <div class="horizontal-placeholder"></div>
+            </article>
+        </section>
 
-                        <div>
-                            <label>
-                                Type :
-                                <input type="text" value="<?= htmlspecialchars($activite_selectionnee['nomtype']) ?>" disabled>
-                            </label>
-                        </div>
-
-                        <div>
-                            <label>
-                                Nom de l'activité (actuel : <?= htmlspecialchars($activite_selectionnee['nomactivite']) ?>) :
-                                <input type="text" name="nom_update_activite">
-                            </label>
-                        </div>
-
-                        <?php
-                        // 1. Encadrement doctoral et Thèses soutenues
-                        if ($activite_selectionnee['categorie'] == 'Encadrement doctoral' || $activite_selectionnee['nomtype'] == 'Thèse ou habilitation soutenue') { ?>
-                            <div>
-                                <label>
-                                    Date de début (actuelle : <?= htmlspecialchars($activite_selectionnee['date_debut'] ?? 'aucune') ?>) :
-                                    <input type="date" name="date_debut">
-                                </label>
-                            </div>
-                            <div>
-                                <label>
-                                    Date de soutenance / fin (actuelle : <?= htmlspecialchars($activite_selectionnee['date_fin'] ?? 'aucune') ?>) :
-                                    <input type="date" name="date_fin">
-                                </label>
-                            </div>
-                            <div>
-                                <label>
-                                    Taux d'encadrement % (actuel : <?= htmlspecialchars($activite_selectionnee['tauxencadrement'] ?? 'aucun') ?>) :
-                                    <input type="number" name="tauxencadrement" min="0" max="100">
-                                </label>
-                            </div>
-                            <div>
-                                <label>
-                                    Nom du co-directeur (actuel : <?= htmlspecialchars($activite_selectionnee['nomcodirecteur'] ?? 'aucun') ?>) :
-                                    <input type="text" name="nomcodirecteur">
-                                </label>
-                            </div>
-                            <div>
-                                <label>
-                                    Taux du co-directeur % (actuel : <?= htmlspecialchars($activite_selectionnee['tauxcodirecteur'] ?? 'aucun') ?>) :
-                                    <input type="number" name="tauxcodirecteur" min="0" max="100">
-                                </label>
-                            </div>
-                            <div>
-                                <label>
-                                    Mode de financement (actuel : <?= htmlspecialchars($activite_selectionnee['modefinancement'] ?? 'aucun') ?>) :
-                                    <input type="text" name="modefinancement">
-                                </label>
-                            </div>
-                            <div>
-                                <label>
-                                    Production scientifique associée (actuelle : <?= htmlspecialchars($activite_selectionnee['productionscientifique'] ?? 'aucune') ?>) :
-                                    <textarea name="productionscientifique"></textarea>
-                                </label>
-                            </div>
-
-                            <?php
-                            // 2. Contrats et projets de recherche
-                        } elseif ($activite_selectionnee['categorie'] == 'Contrats et financements' || $activite_selectionnee['nomtype'] == 'Projet de recherche') { ?>
-                            <div>
-                                <label>
-                                    Date de début du projet (actuelle : <?= htmlspecialchars($activite_selectionnee['date_debut'] ?? 'aucune') ?>) :
-                                    <input type="date" name="date_debut">
-                                </label>
-                            </div>
-                            <div>
-                                <label>
-                                    Date de fin prévue (actuelle : <?= htmlspecialchars($activite_selectionnee['date_fin'] ?? 'aucune') ?>) :
-                                    <input type="date" name="date_fin">
-                                </label>
-                            </div>
-                            <div>
-                                <label>
-                                    Source de financement (actuelle : <?= htmlspecialchars($activite_selectionnee['modefinancement'] ?? 'aucune') ?>) :
-                                    <input type="text" name="modefinancement">
-                                </label>
-                            </div>
-                            <div>
-                                <label>
-                                    Partenaires et objectifs (actuels : <?= htmlspecialchars($activite_selectionnee['productionscientifique'] ?? 'aucun') ?>) :
-                                    <textarea name="productionscientifique"></textarea>
-                                </label>
-                            </div>
-
-                            <?php
-                            // 3. Publications
-                        } elseif ($activite_selectionnee['categorie'] == 'Publications') { ?>
-                            <div>
-                                <label>
-                                    Date de parution / conférence (actuelle : <?= htmlspecialchars($activite_selectionnee['date_debut'] ?? 'aucune') ?>) :
-                                    <input type="date" name="date_debut">
-                                </label>
-                            </div>
-                            <div>
-                                <label>
-                                    Journal / Conférence / Éditeur (actuel : <?= htmlspecialchars($activite_selectionnee['modefinancement'] ?? 'aucun') ?>) :
-                                    <input type="text" name="modefinancement">
-                                </label>
-                            </div>
-                            <div>
-                                <label>
-                                    Références bibliographiques - DOI, volume, pages (actuelles : <?= htmlspecialchars($activite_selectionnee['productionscientifique'] ?? 'aucune') ?>) :
-                                    <textarea name="productionscientifique"></textarea>
-                                </label>
-                            </div>
-
-                            <?php
-                            // 4. Rayonnement et Responsabilités
-                        } elseif ($activite_selectionnee['categorie'] == 'Rayonnement' || $activite_selectionnee['categorie'] == 'Responsabilités') { ?>
-                            <div>
-                                <label>
-                                    Date de début (actuelle : <?= htmlspecialchars($activite_selectionnee['date_debut'] ?? 'aucune') ?>) :
-                                    <input type="date" name="date_debut">
-                                </label>
-                            </div>
-                            <div>
-                                <label>
-                                    Date de fin (actuelle : <?= htmlspecialchars($activite_selectionnee['date_fin'] ?? 'aucune') ?>) :
-                                    <input type="date" name="date_fin">
-                                </label>
-                            </div>
-                            <div>
-                                <label>
-                                    Organisme / Université / Instance (actuel : <?= htmlspecialchars($activite_selectionnee['modefinancement'] ?? 'aucun') ?>) :
-                                    <input type="text" name="modefinancement">
-                                </label>
-                            </div>
-                            <div>
-                                <label>
-                                    Description de la mission / du mandat (actuelle : <?= htmlspecialchars($activite_selectionnee['productionscientifique'] ?? 'aucune') ?>) :
-                                    <textarea name="productionscientifique"></textarea>
-                                </label>
-                            </div>
-
-                            <?php
-                            // 5. Autres produits et activités collectives par défaut
-                        } else { ?>
-                            <div>
-                                <label>
-                                    Date de début (actuelle : <?= htmlspecialchars($activite_selectionnee['date_debut'] ?? 'aucune') ?>) :
-                                    <input type="date" name="date_debut">
-                                </label>
-                            </div>
-                            <div>
-                                <label>
-                                    Date de fin (actuelle : <?= htmlspecialchars($activite_selectionnee['date_fin'] ?? 'aucune') ?>) :
-                                    <input type="date" name="date_fin">
-                                </label>
-                            </div>
-                            <div>
-                                <label>
-                                    Détails / Description (actuels : <?= htmlspecialchars($activite_selectionnee['productionscientifique'] ?? 'aucun') ?>) :
-                                    <textarea name="productionscientifique"></textarea>
-                                </label>
-                            </div>
-                        <?php } ?>
-
-                        <button type="submit" name="modifier_activite">Modifier</button>
-                    </form>
-                </div>
-            <?php } ?>
-
-            <div class="horizontal-placeholder"></div>
-        </article>
+        <div class="vertical-placeholder"></div>
     </section>
 
-    <div class="vertical-placeholder"></div>
-</section>
-
-<?php include "../utils/main_footer.html"; ?>
-</body>
+    <?php include "../utils/main_footer.html"; ?>
+    </body>
 </html>

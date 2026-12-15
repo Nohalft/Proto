@@ -80,6 +80,7 @@ function getRolePermissionsId(PDO $bdd, string $idRole):array
 }
 
 /**
+ * @deprecated Use version in admin_utils.php.
  * Generate a new random password.
  * @param int $length The length of the new password.
  * @return string The new password.

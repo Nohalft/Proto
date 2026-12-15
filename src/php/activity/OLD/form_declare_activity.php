@@ -42,7 +42,7 @@ $categorie = getCategoryByID($bdd, $catalogueInfo['idcategorie']);
 // Liste des rôles de participation ('idattribut', 'nom')
 $roles_participation = getParticipations($bdd);
 
-$activite_declaree = null;
+$activite = null;
 $role_nom_declare = "Non renseigné";
 
 // Traitement de l'envoi du formulaire détaillé
@@ -65,18 +65,18 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["valider_activite"])) 
         // Ajout de l'activité et association de l'utilisateur avec son rôle (tout ou rien).
         $bdd->beginTransaction();
         try {
-            $activite_declaree = addActivity($bdd, $idCatalogue, $nom_activite, $date_debut, $date_fin,
+            $activite =addActivity($bdd, $idCatalogue, $nom_activite, $date_debut, $date_fin,
                     $tauxencadrement, $nomcodirecteur, $tauxcodirecteur, $productionscientifique, $modefinancement);
-            if ($activite_declaree) {
-                addActivityParticipant($bdd, (int)$activite_declaree['idactivite'], $username, $role_part);
+            if ($activite) {
+                addActivityParticipant($bdd, (int)$activite['idactivite'], $username, $role_part);
             }
             $bdd->commit();
         } catch (PDOException $e) {
             $bdd->rollBack();
-            $activite_declaree = null;
+            $activite = null;
         }
 
-        if ($activite_declaree) {
+        if ($activite) {
             // Récupération du libellé du rôle pour l'affichage récapitulatif
             if ($role_part) {
                 $role_nom_declare = getParticipationName($bdd, $role_part) ?? $role_nom_declare;
@@ -92,104 +92,90 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["valider_activite"])) 
 ?>
 <!DOCTYPE html>
 <html lang="fr">
-<head>
-    <title>Déclarer une activité</title>
-    <meta charset="UTF-8">
-    <link rel="stylesheet" type="text/css" href="../../css/main_style/main.css">
-    <link rel="stylesheet" type="text/css" href="../../css/main_style/class.css">
-    <link rel="stylesheet" type="text/css" href="../../css/main_style/id.css">
-</head>
+    <head>
+        <title>Déclarer une activité</title>
+        <meta charset="UTF-8">
+        <link rel="stylesheet" type="text/css" href="../../../css/main_style/main.css">
+        <link rel="stylesheet" type="text/css" href="../../../css/main_style/class.css">
+        <link rel="stylesheet" type="text/css" href="../../../css/main_style/id.css">
+    </head>
 
-<body class="bg-color-wh d-flex flex-1 flex-column">
-<?php include "../utils/main_header.html"; ?>
+    <body class="bg-color-wh d-flex flex-1 flex-column">
+    <?php include "../utils/main_header.html"; ?>
 
-<h1 class="txt-center">Déclarer une activité</h1>
+    <h1 class="txt-center">Déclarer une activité</h1>
 
-<section id="main" class="bg-color-wh d-flex flex-1 flex-center flex-row">
-    <div class="horizontal-placeholder"></div>
-    <div class="vertical-placeholder"></div>
+    <section id="main" class="bg-color-wh d-flex flex-1 flex-center flex-row">
+        <div class="horizontal-placeholder"></div>
+        <div class="vertical-placeholder"></div>
 
-    <nav id="side-menu" class="bg-color-lg d-flex flex-left flex-column">
-        <h2 class="txt-center">Navigation</h2>
+        <nav id="side-menu" class="bg-color-lg d-flex flex-left flex-column">
+            <h2 class="txt-center">Navigation</h2>
 
-        <a class='link-1 txt-color-bk' href='declare_activity.php'>Nouvelle déclaration</a>
-        <a class='link-1 txt-color-bk' href='modify_activity.php'>Modifier une activité</a>
+            <a class='link-1 txt-color-bk' href='declare_activity.php'>Nouvelle déclaration</a>
+            <a class='link-1 txt-color-bk' href='../modify_activity.php'>Modifier une activité</a>
 
-        <h2 class="txt-center">Informations</h2>
+            <h2 class="txt-center">Informations</h2>
 
-        <?php
-        if ($pageState == $state_EmptyInputFormat) {
-            echo "<p>Champ invalide</p>";
-        } elseif ($pageState == $state_duplicateIssue) {
-            echo "<p>Activité déjà déclarée</p>";
-        } elseif ($pageState == $state_success) {
-            echo "<p>Activité déclarée !</p>";
-        }
-        ?>
-    </nav>
+            <?php
+            if ($pageState == $state_EmptyInputFormat) {
+                echo "<p>Champ invalide</p>";
+            } elseif ($pageState == $state_duplicateIssue) {
+                echo "<p>Activité déjà déclarée</p>";
+            } elseif ($pageState == $state_success) {
+                echo "<p>Activité déclarée !</p>";
+            }
+            ?>
+        </nav>
 
-    <div class="vertical-placeholder"></div>
+        <div class="vertical-placeholder"></div>
 
-    <section class="bg-color-wh d-flex flex-center flex-column display">
-        <article class="bg-color-lg d-flex flex-center flex-column sub-display">
-            <h2>
-                <?= ($pageState == $state_success) ? "Récapitulatif de l'activité déclarée" : "Compléter les informations : " . htmlspecialchars($type_activite) ?>
-            </h2>
+        <section class="bg-color-wh d-flex flex-center flex-column display">
+            <article class="bg-color-lg d-flex flex-center flex-column sub-display">
+                <h2>
+                    <?= ($pageState == $state_success) ? "Récapitulatif de l'activité déclarée" : "Compléter les informations : " . htmlspecialchars($type_activite) ?>
+                </h2>
 
-            <div>
-                <?php if ($pageState == $state_success && $activite_declaree): ?>
-                    <!-- Affichage de toutes les données de l'activité enregistrée -->
-                    <div>
-                        <p><strong>Nom de l'activité :</strong> <?= htmlspecialchars($activite_declaree['nomactivite']) ?></p>
-                        <p><strong>Groupe de rattachement :</strong> <?= htmlspecialchars($nom_groupe) ?></p>
-                        <p><strong>Type d'activité :</strong> <?= htmlspecialchars($type_activite) ?></p>
-                        <p><strong>Catégorie :</strong> <?= htmlspecialchars($categorie) ?></p>
-                        <p><strong>Déclarant :</strong> <?= htmlspecialchars($username) ?></p>
-                        <p><strong>Rôle du déclarant :</strong> <?= htmlspecialchars($role_nom_declare) ?></p>
-                        <p><strong>Date de début :</strong> <?= htmlspecialchars($activite_declaree['date_debut'] ?? 'Non spécifiée') ?></p>
-                        <p><strong>Date de fin :</strong> <?= htmlspecialchars($activite_declaree['date_fin'] ?? 'Non spécifiée') ?></p>
+                <?php if ($pageState == $state_success && $activite): ?>
+                <div>
+                    <strong>Déclarant :</strong>
+                    <?= htmlspecialchars($username) ?>
+                    <div class="horizontal-placeholder"></div>
 
-                        <?php if (!is_null($activite_declaree['tauxencadrement'])): ?>
-                            <p><strong>Taux d'encadrement :</strong> <?= htmlspecialchars($activite_declaree['tauxencadrement']) ?>%</p>
-                        <?php endif; ?>
+                    <strong>Rôle du déclarant :</strong>
+                    <?= htmlspecialchars($role_nom_declare) ?>
+                    <div class="horizontal-placeholder"></div>
 
-                        <?php if (!empty($activite_declaree['nomcodirecteur'])): ?>
-                            <p><strong>Co-directeur :</strong> <?= htmlspecialchars($activite_declaree['nomcodirecteur']) ?></p>
-                            <p><strong>Taux du co-directeur :</strong> <?= htmlspecialchars($activite_declaree['tauxcodirecteur'] ?? '0') ?>%</p>
-                        <?php endif; ?>
+                    <?php
+                    $activite = getActivity($bdd, $activite['idactivite'], $username);
+                    include "./display/display_activity.php";
+                    ?>
 
-                        <?php if (!empty($activite_declaree['modefinancement'])): ?>
-                            <p><strong>Financement / Source / Organisme :</strong> <?= htmlspecialchars($activite_declaree['modefinancement']) ?></p>
-                        <?php endif; ?>
-
-                        <?php if (!empty($activite_declaree['productionscientifique'])): ?>
-                            <p><strong>Production scientifique / Description :</strong><br><?= nl2br(htmlspecialchars($activite_declaree['productionscientifique'])) ?></p>
-                        <?php endif; ?>
-                    </div>
-
-                    <br>
                     <div>
                         <a class="link-1 txt-color-bk" href="declare_activity.php">Déclarer une autre activité</a>
                     </div>
+                </div>
 
                 <?php else: ?>
-                    <!-- Formulaire adapté selon le type d'activité -->
-                    <form action="form_declare_activity.php" method="post">
+                <!-- Formulaire adapté selon le type d'activité -->
+                <form class="max-width" action="form_declare_activity.php" method="post">
+                    <div class="d-flex flex-center flex-column form-fields">
                         <input type="hidden" name="type_activite" value="<?= htmlspecialchars($type_activite) ?>">
                         <input type="hidden" name="nom_groupe" value="<?= htmlspecialchars($nom_groupe) ?>">
                         <input type="hidden" name="nom_activite" value="<?= htmlspecialchars($nom_activite) ?>">
 
-                        <div>
-                            <label>
-                                Groupe :
-                                <input type="text" value="<?= htmlspecialchars($nom_groupe) ?>" disabled>
-                            </label>
-                        </div>
-
-                        <div>
+                        <div class="d-flex flex-center flex-row">
                             <label>
                                 Activité :
                                 <input type="text" value="<?= htmlspecialchars($nom_activite) ?>" disabled>
+                            </label>
+
+
+                            <div class="vertical-placeholder"></div>
+
+                            <label>
+                                Groupe :
+                                <input type="text" value="<?= htmlspecialchars($nom_groupe) ?>" disabled>
                             </label>
                         </div>
 
@@ -211,35 +197,41 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["valider_activite"])) 
                         // 1. Encadrement doctoral et Thèses soutenues
                         if ($categorie === 'Encadrement doctoral' || str_contains($type_activite, 'Thèse')): ?>
                             <div>
-                                <label>Date de début :
-                                    <input type="date" name="date_debut" value="<?= htmlspecialchars($_POST['date_debut'] ?? '') ?>" required>
-                                </label>
-                            </div>
-                            <div>
-                                <label>Date de soutenance (ou fin) :
-                                    <input type="date" name="date_fin" value="<?= htmlspecialchars($_POST['date_fin'] ?? '') ?>">
-                                </label>
-                            </div>
-                            <div>
-                                <label>Taux d'encadrement (%) :
-                                    <input type="number" name="tauxencadrement" min="0" max="100" value="<?= htmlspecialchars($_POST['tauxencadrement'] ?? '') ?>" placeholder="ex. 50">
-                                </label>
-                            </div>
-                            <div>
                                 <label>Nom du co-directeur :
                                     <input type="text" name="nomcodirecteur" value="<?= htmlspecialchars($_POST['nomcodirecteur'] ?? '') ?>" placeholder="ex. Paul Leroy">
                                 </label>
                             </div>
-                            <div>
+
+                            <div class="d-flex flex-center flex-row">
+                                <label>Date de début :
+                                    <input type="date" name="date_debut" value="<?= htmlspecialchars($_POST['date_debut'] ?? '') ?>" required>
+                                </label>
+
+                                <div class="vertical-placeholder"></div>
+
+                                <label>Date de soutenance (ou fin) :
+                                    <input type="date" name="date_fin" value="<?= htmlspecialchars($_POST['date_fin'] ?? '') ?>">
+                                </label>
+                            </div>
+
+                            <div class="d-flex flex-center flex-row">
+                                <label>Taux d'encadrement (%) :
+                                    <input type="number" name="tauxencadrement" min="0" max="100" value="<?= htmlspecialchars($_POST['tauxencadrement'] ?? '') ?>" placeholder="ex. 50">
+                                </label>
+
+                                <div class="vertical-placeholder"></div>
+
                                 <label>Taux du co-directeur (%) :
                                     <input type="number" name="tauxcodirecteur" min="0" max="100" value="<?= htmlspecialchars($_POST['tauxcodirecteur'] ?? '') ?>" placeholder="ex. 50">
                                 </label>
                             </div>
+
                             <div>
                                 <label>Mode de financement :
                                     <input type="text" name="modefinancement" value="<?= htmlspecialchars($_POST['modefinancement'] ?? '') ?>" placeholder="ex. Contrat doctoral">
                                 </label>
                             </div>
+
                             <div>
                                 <label>Production scientifique associée :
                                     <textarea name="productionscientifique" rows="3" placeholder="Articles, revues, conférences en lien avec la thèse..."><?= htmlspecialchars($_POST['productionscientifique'] ?? '') ?></textarea>
@@ -253,17 +245,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["valider_activite"])) 
                                 <label>Date de début :
                                     <input type="date" name="date_debut" value="<?= htmlspecialchars($_POST['date_debut'] ?? '') ?>" required>
                                 </label>
-                            </div>
-                            <div>
+
+                                <div class="vertical-placeholder"></div>
+
                                 <label>Date de fin :
                                     <input type="date" name="date_fin" value="<?= htmlspecialchars($_POST['date_fin'] ?? '') ?>" required>
                                 </label>
                             </div>
+
                             <div>
                                 <label>Source de financement :
                                     <input type="text" name="modefinancement" value="<?= htmlspecialchars($_POST['modefinancement'] ?? '') ?>" placeholder="ex. ANR, Région Hauts-de-France">
                                 </label>
                             </div>
+
                             <div>
                                 <label>Partenaires et objectifs du projet :
                                     <textarea name="productionscientifique" rows="3" placeholder="Partenaires académiques/industriels, livrables..."><?= htmlspecialchars($_POST['productionscientifique'] ?? '') ?></textarea>
@@ -278,11 +273,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["valider_activite"])) 
                                     <input type="date" name="date_debut" value="<?= htmlspecialchars($_POST['date_debut'] ?? '') ?>" required>
                                 </label>
                             </div>
+
                             <div>
                                 <label>Nom du journal / conférence / éditeur :
                                     <input type="text" name="modefinancement" value="<?= htmlspecialchars($_POST['modefinancement'] ?? '') ?>" placeholder="ex. International Journal of Computer Science">
                                 </label>
                             </div>
+
                             <div>
                                 <label>Références bibliographiques (DOI, volume, pages) :
                                     <textarea name="productionscientifique" rows="3" placeholder="DOI, volume, pagination, résumé..."><?= htmlspecialchars($_POST['productionscientifique'] ?? '') ?></textarea>
@@ -292,21 +289,24 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["valider_activite"])) 
                         <?php
                         // 4. Rayonnement et Responsabilités
                         elseif ($categorie === 'Rayonnement' || $categorie === 'Responsabilités'): ?>
-                            <div>
+                            <div class="d-flex flex-center flex-row">
                                 <label>Date de début :
                                     <input type="date" name="date_debut" value="<?= htmlspecialchars($_POST['date_debut'] ?? '') ?>" required>
                                 </label>
-                            </div>
-                            <div>
+
+                                <div class="vertical-placeholder"></div>
+
                                 <label>Date de fin (facultatif si mandat en cours) :
                                     <input type="date" name="date_fin" value="<?= htmlspecialchars($_POST['date_fin'] ?? '') ?>">
                                 </label>
                             </div>
+
                             <div>
                                 <label>Organisme / Université / Instance :
                                     <input type="text" name="modefinancement" value="<?= htmlspecialchars($_POST['modefinancement'] ?? '') ?>" placeholder="ex. CNU 27e section, Université invitante">
                                 </label>
                             </div>
+
                             <div>
                                 <label>Description du mandat ou de la mission :
                                     <textarea name="productionscientifique" rows="3" placeholder="Précisions sur la mission, rôle particulier..."><?= htmlspecialchars($_POST['productionscientifique'] ?? '') ?></textarea>
@@ -316,35 +316,41 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["valider_activite"])) 
                         <?php
                         // 5. Autres types par défaut (Logiciel, Jeu de données, Brevet, etc.)
                         else: ?>
-                            <div>
+                            <div class="d-flex flex-center flex-row">
                                 <label>Date de début :
                                     <input type="date" name="date_debut" value="<?= htmlspecialchars($_POST['date_debut'] ?? '') ?>">
                                 </label>
-                            </div>
-                            <div>
+
+                                <div class="vertical-placeholder"></div>
+
                                 <label>Date de fin :
                                     <input type="date" name="date_fin" value="<?= htmlspecialchars($_POST['date_fin'] ?? '') ?>">
                                 </label>
                             </div>
+
                             <div>
                                 <label>Description / Informations complémentaires :
                                     <textarea name="productionscientifique" rows="3" placeholder="Dépôt APP, lien GitHub, organisme de dépôt..."><?= htmlspecialchars($_POST['productionscientifique'] ?? '') ?></textarea>
                                 </label>
                             </div>
                         <?php endif; ?>
+                    </div>
 
+                    <div class="horizontal-placeholder"></div>
+
+                    <div>
                         <button type="submit" name="valider_activite" value="1">Enregistrer l'activité</button>
-                    </form>
+                    </div>
+                </form>
                 <?php endif; ?>
-            </div>
 
-            <div class="horizontal-placeholder"></div>
-        </article>
+                <div class="horizontal-placeholder"></div>
+            </article>
+        </section>
+
+        <div class="vertical-placeholder"></div>
     </section>
 
-    <div class="vertical-placeholder"></div>
-</section>
-
-<?php include "../utils/main_footer.html"; ?>
-</body>
+    <?php include "../utils/main_footer.html"; ?>
+    </body>
 </html>

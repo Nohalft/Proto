@@ -89,63 +89,81 @@ $list_categories = getActivityCategory($bdd);
         <h2 class="txt-center">Ajouter une catégorie / un type d'activité</h2>
 
         <?php if ($val_updt === null): ?>
-            <form action="catalog.php" method="post">
-                <div>
-                    <label>
-                        Que voulez vous ajouter?
-                        <select name="val_updt">
-                            <option value="cat">Catégorie</option>
-                            <option value="type">Type d'activité</option>
-                        </select>
-                    </label>
+            <form class="max-width" action="catalog.php" method="post">
+                <div class="d-flex flex-center flex-column form-fields">
+                    <div>
+                        <label>
+                            Que voulez vous ajouter?
+                            <select name="val_updt">
+                                <option value="cat">Catégorie</option>
+                                <option value="type">Type d'activité</option>
+                            </select>
+                        </label>
+                    </div>
                 </div>
 
-                <button type="submit">Valider</button>
+                <div class="horizontal-placeholder"></div>
+
+                <div>
+                    <button type="submit">Valider</button>
+                </div>
             </form>
 
         <?php elseif ($val_updt === "cat"): ?>
             <!-- Formulaire Catégorie -->
-            <form action="catalog.php" method="post">
-                <input type="hidden" name="val_updt" value="cat">
-                <input type="hidden" name="action_type" value="categorie">
+            <form class="max-width" action="catalog.php" method="post">
+                <div class="d-flex flex-center flex-column form-fields">
+                    <input type="hidden" name="val_updt" value="cat">
+                    <input type="hidden" name="action_type" value="categorie">
 
-                <div>
-                    <label>
-                        Nouvelle catégorie :
-                        <input type="text" name="categorie" required>
-                    </label>
+                    <div>
+                        <label>
+                            Nouvelle catégorie :
+                            <input type="text" name="categorie" required>
+                        </label>
+                    </div>
                 </div>
 
-                <button type="submit">Ajouter la catégorie</button>
+                <div class="horizontal-placeholder"></div>
+
+                <div>
+                    <button type="submit">Ajouter la catégorie</button>
+                </div>
             </form>
 
         <?php elseif ($val_updt === "type"): ?>
             <!-- Formulaire Type d'activité -->
-            <form action="catalog.php" method="post">
-                <input type="hidden" name="val_updt" value="type">
-                <input type="hidden" name="action_type" value="type">
+            <form class="max-width" action="catalog.php" method="post">
+                <div class="d-flex flex-center flex-column form-fields">
+                    <input type="hidden" name="val_updt" value="type">
+                    <input type="hidden" name="action_type" value="type">
 
-                <div>
-                    <label>
-                        Choisissez la catégorie
-                        <select name="cat_choose">
-                            <?php foreach ($list_categories as $cat) { ?>
-                                <option value="<?= htmlspecialchars($cat['nom']) ?>">
-                                    <?= htmlspecialchars($cat['nom']) ?>
-                                </option>
-                            <?php } ?>
-                        </select>
-                    </label>
+                    <div>
+                        <label>
+                            Choisissez la catégorie
+                            <select name="cat_choose">
+                                <?php foreach ($list_categories as $cat) { ?>
+                                    <option value="<?= htmlspecialchars($cat['nom']) ?>">
+                                        <?= htmlspecialchars($cat['nom']) ?>
+                                    </option>
+                                <?php } ?>
+                            </select>
+                        </label>
+                    </div>
+
+                    <div>
+                        <label>
+                            Nom du type :
+                            <input type="text" name="nom_type" required>
+                        </label>
+                    </div>
                 </div>
 
-                <div>
-                    <label>
-                        Nom du type :
-                        <input type="text" name="nom_type" required>
-                    </label>
-                </div>
+                <div class="horizontal-placeholder"></div>
 
-                <button type="submit">Ajouter</button>
+                <div>
+                    <button type="submit">Ajouter le type</button>
+                </div>
             </form>
         <?php endif; ?>
 

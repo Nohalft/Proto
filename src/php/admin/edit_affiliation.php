@@ -1,5 +1,9 @@
 <?php /** @var $bdd PDO*/
 
+ini_set('display_errors', 1);
+ini_set('display_startup_errors', 1);
+error_reporting(E_ALL);
+
 use JetBrains\PhpStorm\NoReturn;
 
 session_start();
@@ -34,6 +38,7 @@ $targetUser = "";
 $owner = false;
 $has = [];
 $hasNot = [];
+$editionEnabled = false;
 
 if (($_SERVER["REQUEST_METHOD"]??"") == "GET") {
     $targetUser = $_GET["user"]??"";
@@ -44,7 +49,7 @@ else if (($_SERVER["REQUEST_METHOD"]??"") == "POST") {
     validate($bdd, $username, $targetUser);
     $structure = $_POST["structure"]??"";
 
-    //trigger_error("Nahhh", E_USER_ERROR);
+    //Ewan le foufou
 
     if ($structure) {
         if (isset($_POST["create"])) {
@@ -53,9 +58,14 @@ else if (($_SERVER["REQUEST_METHOD"]??"") == "POST") {
                 addUserAffiliation($bdd, $username, $targetUser, $structure, $owner);
                 getBack($targetUser);
             }
-        }else {
+        }else if (isset($_POST["delete"])) {
             removeUserAffiliation($bdd, $username, $targetUser, $structure);
             getBack($targetUser);
+        }else if (isset($_POST["edit"])) {
+            $editionEnabled = true;
+        }
+        else if (isset($_POST["edit-confirm"])) {
+            $editionEnabled = true;
         }
     }
 }
@@ -70,6 +80,9 @@ foreach ($structures as $row) {
         $has[] = $item;
     }else $hasNot[] = $item;
 }
+
+$disabledEdit = $editionEnabled ? "" : " disabled";
+$quota = 0; //TODO use a method to query affiliation quota getAffiliationQuota(idUser, idStructure)
 ?>
 
 <!DOCTYPE html>
@@ -99,14 +112,15 @@ foreach ($structures as $row) {
             <div class="vertical-placeholder"></div>
 
             <section class="bg-color-wh d-flex flex-center flex-column flex-1 display">
+                <!--Creation-->
                 <article class="bg-color-lg d-flex flex-center flex-column sub-display">
                     <h2 class="txt-center">Ajouter un rattachement</h2>
 
-                    <form method="post" action="edit_affiliation.php">
-                        <input type="hidden" name="user" value="<?=$targetUser?>">
+                    <form class="max-width" method="post" action="edit_affiliation.php">
+                        <div class="d-flex flex-center flex-column form-fields">
+                            <input type="hidden" name="user" value="<?=$targetUser?>">
 
-                        <div class="d-flex flex-center flex-row">
-                            <div>
+                            <div class="d-flex flex-center flex-row">
                                 <label>
                                     Structure
                                     <select name="structure">
@@ -122,13 +136,16 @@ foreach ($structures as $row) {
                             <div class="vertical-placeholder"></div>
 
                             <div>
-                                <label class="flex-row">
+                                <label class="txt-center">
+                                    Résponsable:
                                     <input type="checkbox" name="owner" <?=$owner?" selected" : ""?>>
-                                    Représentant
                                 </label>
                             </div>
                         </div>
-                        <div class="d-flex flex-center flex-row">
+
+                        <div class="horizontal-placeholder"></div>
+
+                        <div>
                             <button type="submit" name="create" value="1">Ajouter</button>
                         </div>
                     </form>
@@ -136,13 +153,67 @@ foreach ($structures as $row) {
 
                 <div class="horizontal-placeholder"></div>
 
+                <!--Modification-->
+                <article class="bg-color-lg d-flex flex-center flex-column sub-display">
+                    <h2 class="txt-center">Modifier un rattachement</h2>
+
+                    <form class="max-width" method="post" action="edit_affiliation.php">
+                        <div class="d-flex flex-center flex-column form-fields">
+                            <input type="hidden" name="user" value="<?=$targetUser?>">
+                            <div>
+                                <label>
+                                    Structure
+                                    <select name="structure"<?=$editionEnabled?" disabled":""?>>
+                                        <?php
+                                        foreach ($has as $s) {
+                                            echo "<option value='" . $s["id"] . "'" . ($s["id"] == $structure ? " selected":"") . ">" . htmlspecialchars($s["name"]) . "</option>";
+                                        }
+                                        ?>
+                                    </select>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="horizontal-placeholder"></div>
+
+                        <div class="d-flex flex-center flex-column form-fields">
+                            <label>
+                                Date de fin
+                                <input type="date" name="ending"<?=$disabledEdit?>>
+                            </label>
+
+                            <div class="vertical-placeholder"></div>
+
+                            <label>
+                                Quotité (%)
+                                <input type="number" min="0" max="100" step="1" name="quota" value="<?=$quota?>"<?=$disabledEdit?>>
+                            </label>
+
+                            <div class="vertical-placeholder"></div>
+
+                            <label class="txt-center">
+                                Résponsable (<?=$owner?'Oui':'Non'?>):
+                                <input type="checkbox" name="owner" <?=$owner?" selected" : ""?><?=$disabledEdit?>>
+                            </label>
+                        </div>
+
+                        <div class="horizontal-placeholder"></div>
+
+                        <div>
+                            <button type="submit" name="edit<?=$editionEnabled?'-confirm':''?>" value="1"><?=$editionEnabled?'Confirmer':'Modifier'?></button>
+                        </div>
+                    </form>
+                </article>
+
+                <div class="horizontal-placeholder"></div>
+
+                <!--Deletion-->
                 <article class="bg-color-lg d-flex flex-center flex-column sub-display">
                     <h2 class="txt-center">Retirer un rattachement</h2>
 
-                    <form method="post" action="edit_affiliation.php">
-                        <input type="hidden" name="user" value="<?=$targetUser?>">
-
-                        <div class="d-flex flex-center flex-row">
+                    <form class="max-width" method="post" action="edit_affiliation.php">
+                        <div class="d-flex flex-center flex-column form-fields">
+                            <input type="hidden" name="user" value="<?=$targetUser?>">
                             <div>
                                 <label>
                                     Structure
@@ -156,7 +227,10 @@ foreach ($structures as $row) {
                                 </label>
                             </div>
                         </div>
-                        <div class="d-flex flex-center flex-row">
+
+                        <div class="horizontal-placeholder"></div>
+
+                        <div>
                             <button type="submit" name="delete" value="1">Retirer</button>
                         </div>
                     </form>

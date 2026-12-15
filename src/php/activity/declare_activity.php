@@ -1,8 +1,27 @@
 <?php
 session_start();
-require "../utils/bdd_connect.php"; require "../utils/user_utils.php"; require "../utils/activity_utils.php";
+require_once "../utils/bdd_connect.php";
+require_once "../utils/user_utils.php";
+require_once "../utils/activity_utils.php";
+
 /** @var $bdd PDO */
+// TODO: find why it crash when declaring activity.
+
+if (!isset($_SESSION["username"])) {
+    header("Location: ../auth/login.php"); // adapte le chemin
+    exit;
+}
+
+// États de la page
+$state_default = 0;
+$state_success = 1;           // L'activité est déclarée et ajoutée dans la base de données
+$state_declared_default = 2;
+$state_declared_complet = 3;
+$state_error   = -1;
+$pageState = $state_default;
+
 $username = $_SESSION["username"];
+$role_nom_declare = "Non renseigné";
 
 // Liste des noms de structure rattachée à l'utilisateur.
 $liste_groupe = getUserAffiliationsName($bdd, $username);
@@ -10,7 +29,9 @@ $liste_groupe = getUserAffiliationsName($bdd, $username);
 // Liste des catégories (id et nom).
 $list_categories = getActivityCategory($bdd);
 
+include "model/tech_declare_activity.php";
 ?>
+
 <!DOCTYPE html>
 <html lang="fr">
     <head>
@@ -37,61 +58,29 @@ $list_categories = getActivityCategory($bdd);
                 <a class='link-1 txt-color-bk' href='modify_activity.php'>Modifier une activité</a>
 
                 <h2 class="txt-center">Informations</h2>
+                <?php if ($pageState === $state_success) { ?>
+                    <p>L'activité a été déclaré.</p>
+                <?php }
+                elseif ($pageState == $state_error) { ?>
+                    <p>Erreur lors de la déclaration</p>
+                <?php }
+                elseif ($pageState < 0) { ?>
+                    <p>Erreur</p>
+                <?php } ?>
             </nav>
 
             <div class="vertical-placeholder"></div>
 
             <section class="bg-color-wh d-flex flex-center flex-column display">
                 <article class="bg-color-lg d-flex flex-center flex-column sub-display">
-                    <h2></h2>
+                    <h2>Déclaration</h2>
 
-                    <div>
-                        <form action="form_declare_activity.php" method="post">
-                            <div>
-                                <label>
-                                    Groupe:
-                                    <select name="nom_groupe">
-                                        <option value=""> -- Choisissez un groupe --</option>
-                                        <?php foreach ($liste_groupe as $groupe) {
-                                        ?>
-                                            <option value="<?= htmlspecialchars($groupe) ?>">
-                                                <?= htmlspecialchars($groupe) ?>
-                                            </option>
-                                        <?php
-                                        }
-                                        ?>
-                                    </select>
-                                </label>
-                            </div>
-
-                            <div>
-                                <label>Type d'activité ou publication :
-                                    <select name="type_activite">
-                                        <option value="">-- Choisissez une option --</option>
-                                        <?php foreach ($list_categories as $cat) {?>
-                                            <optgroup label="<?= htmlspecialchars($cat["nom"])?>">
-                                                <?php
-                                                // Cherche tous les types associés à une catégorie.
-                                                $list_types = getTypeNamesByCategorie($bdd, $cat["idcategorie"]);
-                                                foreach ($list_types as $type) {?>
-                                                <option value="<?= htmlspecialchars($type)?>"><?= htmlspecialchars($type)?></option>
-                                                <?php }?>
-                                            </optgroup>
-                                        <?php }?>
-                                    </select>
-                                </label>
-                            </div>
-
-                            <div>
-                                <label>
-                                    Nom de l'activité:
-                                    <input type="text" name="nom_activite">
-                                </label>
-                            </div>
-
-                            <button type="submit">Ajouter</button>
-                        </form>
-                    </div>
+                    <?php
+                        if ($pageState === $state_default)
+                            include "./view/declare_default.php";
+                        if ($pageState === $state_declared_default)
+                            include "./view/declare_complet.php";
+                    ?>
 
                     <div class="horizontal-placeholder"></div>
                 </article>
@@ -99,6 +88,7 @@ $list_categories = getActivityCategory($bdd);
 
             <div class="vertical-placeholder"></div>
         </section>
+
         <?php include "../utils/main_footer.html"; ?>
     </body>
 </html>

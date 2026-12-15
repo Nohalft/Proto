@@ -152,6 +152,7 @@ CREATE TABLE Rattachement (
     utilisateur     TEXT NOT NULL REFERENCES FichePersonnel(utilisateur),
     structure       INT NOT NULL REFERENCES Structure(idStructure),
     estResponsable  BOOLEAN NOT NULL DEFAULT FALSE,   -- responsable de cette structure sur la période
+    quotite         INT NOT NULL DEFAULT 0 CHECK ( quotite >= 0 AND quotite <= 100),
     date_fin        TIMESTAMP,
     PRIMARY KEY     (utilisateur, structure)
 );

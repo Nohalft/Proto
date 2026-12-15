@@ -1,4 +1,10 @@
-<?php /** @var $username string*//** @var $viewing string*//** @var $notSelfProfile bool*//** @var $canModifyAny bool*//** @var $canModifyInfo bool*/?>
+<?php
+/** @var $username string
+ *  @var $viewing string
+ *  @var $notSelfProfile bool
+ *  @var $canModifyAny bool
+ *  @var $canModifyInfo bool*/
+?>
 <section id="side-menu" class="bg-color-lg d-flex flex-left flex-column">
     <?php
     if ($canModifyAny) {

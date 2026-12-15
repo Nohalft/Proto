@@ -111,6 +111,12 @@ $list_categories = getCategoryNames($bdd);
             <div class="vertical-placeholder"></div>
 
             <section id="side-menu" class="bg-color-lg d-flex flex-left flex-column">
+                <h2 class="txt-center">Naviguation</h2>
+
+                <a class='link-1 txt-color-bk' href='research_activity.php'>Chercher une activité</a>
+                <a class='link-1 txt-color-bk' href='declare_activity.php'>Déclarer une activité</a>
+
+
                 <h2 class="txt-center">Information</h2>
                 <?php
                 if ($pageState == $state_DupplicatIssue) echo "<p>Erreur : le nouveau nom est identique à l'ancien, veuillez saisir un nom différent.</p>";
@@ -126,8 +132,8 @@ $list_categories = getCategoryNames($bdd);
                 <article class="bg-color-lg d-flex flex-center flex-column sub-display">
                     <h2 class="txt-center">Modifier une catégorie</h2>
 
-                    <div>
-                        <form action="modify_cat_typeact.php" method="post">
+                    <form class="max-width" action="modify_cat_typeact.php" method="post">
+                        <div class="d-flex flex-center flex-column form-fields">
                             <div>
                                 <label>
                                     Catégorie :
@@ -148,10 +154,12 @@ $list_categories = getCategoryNames($bdd);
                                     <input type="text" name="nouvelle_categorie" placeholder="Nouvelle catégorie" required>
                                 </label>
                             </div>
+                        </div>
 
+                        <div>
                             <button type="submit">Modifier</button>
-                        </form>
-                    </div>
+                        </div>
+                    </form>
 
                     <div class="horizontal-placeholder"></div>
                 </article>
@@ -159,27 +167,37 @@ $list_categories = getCategoryNames($bdd);
                 <article class="bg-color-lg d-flex flex-center flex-column sub-display">
                     <h2 class="txt-center">Modifier un type d'activité</h2>
 
-                    <div>
-                        <!-- Étape 1 : valider la catégorie -->
-                        <form action="modify_cat_typeact.php" method="post">
-                            <label>
-                                Catégorie :
-                                <select name="categorie_fortype" required>
-                                    <option value=""> -- Choisissez la catégorie --</option>
-                                    <?php foreach ($list_categories as $cat) { ?>
-                                        <option value="<?= htmlspecialchars($cat) ?>"
-                                                <?= ($cat == $categorie_fortype) ? 'selected' : '' ?>>
-                                            <?= htmlspecialchars($cat) ?>
-                                        </option>
-                                    <?php } ?>
-                                </select>
-                            </label>
-                            <button type="submit">Valider la catégorie</button>
-                        </form>
 
-                        <!-- Étape 2 : choisir le type (affiché seulement après validation de la catégorie) -->
-                        <?php if (!empty($categorie_fortype)) { ?>
-                            <form action="modify_cat_typeact.php" method="post">
+                    <!-- Étape 1 : valider la catégorie -->
+                    <form class="max-width" action="modify_cat_typeact.php" method="post">
+                        <div class="d-flex flex-center flex-column form-fields">
+                            <div>
+                                <label>
+                                    Catégorie :
+                                    <select name="categorie_fortype" required>
+                                        <option value=""> -- Choisissez la catégorie --</option>
+                                        <?php foreach ($list_categories as $cat) { ?>
+                                            <option value="<?= htmlspecialchars($cat) ?>"
+                                                    <?= ($cat == $categorie_fortype) ? 'selected' : '' ?>>
+                                                <?= htmlspecialchars($cat) ?>
+                                            </option>
+                                        <?php } ?>
+                                    </select>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="horizontal-placeholder"></div>
+
+                        <div>
+                            <button type="submit">Valider la catégorie</button>
+                        </div>
+                    </form>
+
+                    <!-- Étape 2 : choisir le type (affiché seulement après validation de la catégorie) -->
+                    <?php if (!empty($categorie_fortype)) { ?>
+                        <form class="max-width" action="modify_cat_typeact.php" method="post">
+                            <div class="d-flex flex-center flex-column form-fields">
                                 <!-- Conserve la catégorie validée à l'envoi de ce formulaire -->
                                 <input type="hidden" name="categorie_fortype" value="<?= htmlspecialchars($categorie_fortype) ?>">
 
@@ -207,11 +225,15 @@ $list_categories = getCategoryNames($bdd);
                                         <input type="text" name="nouveau_type_activite" placeholder="Nouveau type d'activité" required>
                                     </label>
                                 </div>
+                            </div>
 
+                            <div class="horizontal-placeholder"></div>
+
+                            <div>
                                 <button type="submit">Modifier</button>
-                            </form>
-                        <?php } ?>
-                    </div>
+                            </div>
+                        </form>
+                    <?php } ?>
 
                     <div class="horizontal-placeholder"></div>
                 </article>

@@ -26,20 +26,6 @@ function getCategoryNames(PDO $bdd):array
 }
 
 /**
- * Get the list of names of activity's type.
- * @param PDO $bdd The connection to the database.
- * @return array The list of names.
- */
-function getTypeNames(PDO $bdd):array
-{
-    $rtn = array();
-    foreach (getActivityType($bdd) as $type) {
-        $rtn[] = $type['nom'];
-    }
-    return $rtn;
-}
-
-/**
  * Get a category's id from its name (case-insensitive).
  * @param PDO $bdd The connection to the database.
  * @param string $name The category's name.
@@ -61,6 +47,32 @@ function getCategoryByID(PDO $bdd, string $id):?string
 {
     $name = prepareAndExecute($bdd,"SELECT nom FROM categorie WHERE idcategorie = ?", [$id])->fetchColumn();
     return $name === false ? null : $name;
+}
+
+/**
+ * Get the category which the type is associated with.
+ * @param PDO $bdd The connection to the database.
+ * @param string $type The type's ID.
+ * @return string|null The category's ID, null if the type isn't in the catalogue.
+ */
+function getCategorieByType(PDO $bdd, string $type):?string
+{
+    $id = prepareAndExecute($bdd,"SELECT idcategorie FROM catalogue WHERE idtype = ?", [$type])->fetchColumn();
+    return $id === false ? null : $id;
+}
+
+/**
+ * Get the list of names of activity's type.
+ * @param PDO $bdd The connection to the database.
+ * @return array The list of names.
+ */
+function getTypeNames(PDO $bdd):array
+{
+    $rtn = array();
+    foreach (getActivityType($bdd) as $type) {
+        $rtn[] = $type['nom'];
+    }
+    return $rtn;
 }
 
 /**
@@ -115,18 +127,6 @@ function getTypeNamesByCategorie(PDO $bdd, string $cat):array
 }
 
 /**
- * Get the category which the type is associated with.
- * @param PDO $bdd The connection to the database.
- * @param string $type The type's ID.
- * @return string|null The category's ID, null if the type isn't in the catalogue.
- */
-function getCategorieByType(PDO $bdd, string $type):?string
-{
-    $id = prepareAndExecute($bdd,"SELECT idcategorie FROM catalogue WHERE idtype = ?", [$type])->fetchColumn();
-    return $id === false ? null : $id;
-}
-
-/**
  * Get the catalogue's entry of a category / type couple.
  * @param PDO $bdd The connection to the database.
  * @param string $cat The category's ID.
@@ -136,6 +136,19 @@ function getCategorieByType(PDO $bdd, string $type):?string
 function getCatalogueEntry(PDO $bdd, string $cat, string $type):?array
 {
     $entry = prepareAndExecute($bdd,"SELECT * FROM catalogue WHERE idcategorie = ? AND idtype = ?", [$cat, $type])
+        ->fetch(PDO::FETCH_ASSOC);
+    return $entry === false ? null : $entry;
+}
+
+/**
+ * Get the catalogue's entry of a category / type couple.
+ * @param PDO $bdd The connection to the database.
+ * @param string $catalogueID The catalogue's ID.
+ * @return array|null The entry ('idcatalogue', 'idcategorie', 'idtype'), null if it doesn't exist.
+ */
+function getCatalogueEntryById(PDO $bdd, string $catalogueID):?array
+{
+    $entry = prepareAndExecute($bdd,"SELECT * FROM catalogue WHERE idcatalogue = ?", [$catalogueID])
         ->fetch(PDO::FETCH_ASSOC);
     return $entry === false ? null : $entry;
 }

@@ -74,81 +74,85 @@ unset($_SESSION["import_report"]);
 ?>
 <!DOCTYPE html>
 <html lang="fr">
-<head>
-    <title>Import de publications</title>
-    <meta charset="UTF-8">
-    <link rel="stylesheet" type="text/css" href="../../css/main_style/main.css">
-    <link rel="stylesheet" type="text/css" href="../../css/main_style/class.css">
-    <link rel="stylesheet" type="text/css" href="../../css/main_style/id.css">
-</head>
+    <head>
+        <title>Import de publications</title>
+        <meta charset="UTF-8">
+        <link rel="stylesheet" type="text/css" href="../../css/main_style/main.css">
+        <link rel="stylesheet" type="text/css" href="../../css/main_style/class.css">
+        <link rel="stylesheet" type="text/css" href="../../css/main_style/id.css">
+    </head>
 
-<body class="bg-color-wh d-flex flex-1 flex-column">
-<?php include "../utils/main_header.html"; ?>
+    <body class="bg-color-wh d-flex flex-1 flex-column">
+    <?php include "../utils/main_header.html"; ?>
 
-<h1 class="txt-center">Import de publications</h1>
+    <h1 class="txt-center">Import de publications</h1>
 
-<section id="main" class="bg-color-wh d-flex flex-1 flex-center flex-row">
-    <div class="horizontal-placeholder"></div>
-    <div class="vertical-placeholder"></div>
-
-    <section id="side-menu" class="bg-color-lg d-flex flex-left flex-column">
-        <nav class="bg-color-lg d-flex flex-left flex-column">
-            <h2 class="txt-center">Navigation</h2>
-            <a class="link-1 txt-color-bk" href="../admin/panel.php">Retour au panneau</a>
-        </nav>
-
-        <section class="bg-color-lg d-flex flex-left flex-column">
-            <h2 class="txt-center">Résultat</h2>
-            <?php if ($report !== null) {
-                if ($report["message"] !== "") {
-                    echo "<h4>" . htmlspecialchars($report["message"]) . "</h4>";
-                } else {
-                    echo "<h4>" . ($report["errors"] ? "Import terminé avec des erreurs" : "Import terminé") . "</h4>";
-                    echo "Entrées trouvées : " . (int)$report["found"] . "<br>";
-                    echo "Importées : " . (int)$report["inserted"] . "<br>";
-                    echo "Déjà présentes (ignorées) : " . (int)$report["duplicates"] . "<br>";
-                    foreach ($report["errors"] as $err) {
-                        echo "<br>" . htmlspecialchars($err);
-                    }
-                }
-            } else {
-                echo "<p class='margin-0'>Aucun import effectué.</p>";
-            } ?>
-        </section>
-
+    <section id="main" class="bg-color-wh d-flex flex-1 flex-center flex-row">
         <div class="horizontal-placeholder"></div>
-    </section>
+        <div class="vertical-placeholder"></div>
 
-    <div class="vertical-placeholder"></div>
+        <section id="side-menu" class="bg-color-lg d-flex flex-left flex-column">
+            <nav class="bg-color-lg d-flex flex-left flex-column">
+                <h2 class="txt-center">Navigation</h2>
+                <a class="link-1 txt-color-bk" href="../admin/panel.php">Retour au panneau</a>
+            </nav>
 
-    <section class="bg-color-wh d-flex flex-center flex-column flex-1 display">
-        <article class="bg-color-lg d-flex flex-center flex-column sub-display">
-            <h2 class="txt-center margin-0">Importer un fichier .bib</h2>
-
-            <p class="txt-center">
-                Sélectionnez un fichier BibTeX (5 Mo maximum).
-            </p>
-
-            <form method="post" action="import_publication.php" enctype="multipart/form-data">
-                <div class="d-flex flex-center flex-row">
-                    <label>
-                        Fichier .bib
-                        <input type="file" name="bib_file" accept=".bib" required>
-                    </label>
-                </div>
-                <div class="horizontal-placeholder"></div>
-                <div class="d-flex flex-center flex-row">
-                    <button type="submit">Importer</button>
-                </div>
-            </form>
+            <section class="bg-color-lg d-flex flex-left flex-column">
+                <h2 class="txt-center">Résultat</h2>
+                <?php if ($report !== null) {
+                    if ($report["message"] !== "") {
+                        echo "<h4>" . htmlspecialchars($report["message"]) . "</h4>";
+                    } else {
+                        echo "<h4>" . ($report["errors"] ? "Import terminé avec des erreurs" : "Import terminé") . "</h4>";
+                        echo "Entrées trouvées : " . (int)$report["found"] . "<br>";
+                        echo "Importées : " . (int)$report["inserted"] . "<br>";
+                        echo "Déjà présentes (ignorées) : " . (int)$report["duplicates"] . "<br>";
+                        foreach ($report["errors"] as $err) {
+                            echo "<br>" . htmlspecialchars($err);
+                        }
+                    }
+                } else {
+                    echo "<p class='margin-0'>Aucun import effectué.</p>";
+                } ?>
+            </section>
 
             <div class="horizontal-placeholder"></div>
-        </article>
+        </section>
+
+        <div class="vertical-placeholder"></div>
+
+        <section class="bg-color-wh d-flex flex-center flex-column flex-1 display">
+            <article class="bg-color-lg d-flex flex-center flex-column sub-display">
+                <h2 class="txt-center margin-0">Importer un fichier .bib</h2>
+
+                <p class="txt-center">
+                    Sélectionnez un fichier BibTeX (5 Mo maximum).
+                </p>
+
+                <form class="max-width" method="post" action="import_publication.php" enctype="multipart/form-data">
+                    <div class="d-flex flex-center flex-column">
+                        <div class="d-flex flex-center flex-row">
+                            <label>
+                                Fichier .bib
+                                <input type="file" name="bib_file" accept=".bib" required>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="horizontal-placeholder"></div>
+
+                    <div>
+                        <button type="submit">Importer</button>
+                    </div>
+                </form>
+
+                <div class="horizontal-placeholder"></div>
+            </article>
+        </section>
+
+        <div class="vertical-placeholder"></div>
     </section>
 
-    <div class="vertical-placeholder"></div>
-</section>
-
-<?php include "../utils/main_footer.html"; ?>
-</body>
+    <?php include "../utils/main_footer.html"; ?>
+    </body>
 </html>

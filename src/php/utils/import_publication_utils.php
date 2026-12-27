@@ -1,328 +1,740 @@
 <?php
 /**
- * Fichier technique de l'import de publications : lecture d'un fichier .bib (BibTeX), rapport d'anomalies
- * et requêtes SQL sur la table ImportPublication.
- * Utilisé par activity/import_publication.php.
+ * Méthodes utilisées par les pages d'import de publications (activity/import_publication.php)
+ * et d'annulation d'un import (activity/cancel_import.php) :
+ * lecture d'un fichier .bib (BibTeX), rapport d'anomalies et requêtes SQL
+ * (tables ImportPublication, PublicationUtilisateur et LotImport).
  */
 require_once __DIR__ . "/bdd_connect.php";
+require_once __DIR__ . "/general_utils.php";
 
-const MAX_BIB_SIZE = 5 * 1024 * 1024; // 5 Mo
-const MAX_ENTRIES = 2000;             // limite de la prévisualisation
+const MAX_BIB_SIZE = 5 * 1024 * 1024;   // 5 Mo
+const MAX_ENTRIES  = 2000;              // Limite de la prévisualisation
+
 // Colonnes de ImportPublication alimentées par les lignes du .bib
 const BIB_FIELDS = ["title", "journal", "volume", "pages", "year", "issn", "doi", "url", "author", "keywords", "abstract"];
+
 // Types BibTeX qui ne sont pas des publications
 const BIB_IGNORED_TYPES = ["comment", "string", "preamble"];
 
-// ---------------------------------------------------------------------
-// Utilitaires
-// ---------------------------------------------------------------------
+// =====================================================================
+// UTILITAIRES
+// =====================================================================
 
-/** Échappe une valeur pour l'afficher en HTML. */
-function h(?string $s): string
+/**
+ * Shorten a text to a maximum number of characters.
+ * @param string $text The text.
+ * @param int $max The maximum number of characters.
+ * @return string The text, followed by "…" if it was shortened.
+ */
+function shorten(string $text, int $max):string
 {
-    return htmlspecialchars($s ?? "", ENT_QUOTES, "UTF-8");
+    if (preg_match('/^.{0,' . $max . '}/su', $text, $match) !== 1 || $match[0] === $text) {
+        return $text;
+    }
+    return rtrim($match[0]) . "…";
 }
 
-/** Tronque un texte à $max caractères (sans mbstring). */
-function shorten(string $s, int $max): string
-{
-    if (preg_match('/^.{0,' . $max . '}/su', $s, $m) !== 1) return $s;
-    return $m[0] === $s ? $s : rtrim($m[0]) . "…";
-}
-
-/** Forme normalisée d'un DOI pour comparer (sans préfixe https://doi.org/, en minuscules). */
-function normalizeDoi(string $doi): string
+/**
+ * Get the normalized form of a DOI, used to compare them (without https://doi.org/, in lowercase).
+ * @param string $doi The DOI.
+ * @return string The normalized DOI.
+ */
+function normalizeDoi(string $doi):string
 {
     return strtolower(trim(preg_replace('#^https?://(dx\.)?doi\.org/#i', "", trim($doi))));
 }
 
-// ---------------------------------------------------------------------
-// Lecture du .bib
-// ---------------------------------------------------------------------
+/**
+ * Convert the content of a file to UTF-8 and remove its BOM.
+ * @param string $content The content of the file (UTF-8 or ISO-8859-1).
+ * @return string The content in UTF-8.
+ */
+function convertToUtf8(string $content):string
+{
+    $content = preg_replace('/^\xEF\xBB\xBF/', "", $content);
+    if (preg_match('//u', $content) === 1) {
+        return $content;
+    }
+    return mb_convert_encoding($content, "UTF-8", "ISO-8859-1");
+}
+
+// =====================================================================
+// LECTURE DU .BIB
+// =====================================================================
 
 /**
- * Lit une valeur délimitée par des accolades, en gérant l'imbrication.
- * @param string $s Le texte complet.
- * @param int $pos Position de l'accolade ouvrante (modifiée : position après l'accolade fermante).
- * @return string|null Le contenu entre les accolades, null si l'accolade n'est jamais refermée.
+ * Read a value between braces, which can contain other braces.
+ * @param string $text The whole text.
+ * @param int $pos The position of the opening brace (modified : position after the closing brace).
+ * @return string|null The content between the braces, null if the brace is never closed.
  */
-function readBraced(string $s, int &$pos): ?string
+function readBraced(string $text, int &$pos):?string
 {
-    $len = strlen($s);
-    $depth = 0;
-    $start = $pos + 1;
-    for ($i = $pos; $i < $len; $i++) {
-        $c = $s[$i];
-        if ($c === "\\") { $i++; continue; }           // \{ et \} ne comptent pas
-        if ($c === "{") $depth++;
-        elseif ($c === "}") {
+    $length = strlen($text);
+    $start  = $pos + 1;
+    $depth  = 0;
+
+    for ($i = $pos; $i < $length; $i++) {
+        if ($text[$i] === "\\") {
+            $i++;       // \{ et \} ne comptent pas
+        } elseif ($text[$i] === "{") {
+            $depth++;
+        } elseif ($text[$i] === "}") {
             $depth--;
             if ($depth === 0) {
                 $pos = $i + 1;
-                return substr($s, $start, $i - $start);
+                return substr($text, $start, $i - $start);
             }
         }
     }
     return null;
 }
 
-/** Nettoie une valeur : retire les accolades de mise en forme et les retours à la ligne. */
-function cleanBibValue(string $v): string
+/**
+ * Read a value between quotation marks.
+ * @param string $text The whole text.
+ * @param int $pos The position of the opening quotation mark (modified : position after the closing one).
+ * @return string The content between the quotation marks.
+ */
+function readQuoted(string $text, int &$pos):string
 {
-    $v = preg_replace('/\s+/u', ' ', $v);
-    $v = str_replace(["{", "}"], "", $v);
-    return trim($v);
+    $length = strlen($text);
+    $start  = $pos + 1;
+    $depth  = 0;
+    $i      = $start;
+
+    // Un guillemet placé entre accolades ne termine pas la valeur
+    while ($i < $length && !($text[$i] === '"' && $depth === 0)) {
+        if ($text[$i] === "\\") {
+            $i++;
+        } elseif ($text[$i] === "{") {
+            $depth++;
+        } elseif ($text[$i] === "}") {
+            $depth--;
+        }
+        $i++;
+    }
+    $pos = $i + 1;
+    return substr($text, $start, $i - $start);
 }
 
 /**
- * Analyse le contenu d'un fichier .bib.
- * @param string $content Le contenu du fichier (UTF-8).
- * @return array ["entries" => liste de ["type","cle","ligne","fields"], "warnings" => anomalies globales (texte)].
+ * Clean a value : remove the braces used for the layout and the line breaks.
+ * @param string $value The value.
+ * @return string The cleaned value.
  */
-function parseBib(string $content): array
+function cleanBibValue(string $value):string
 {
-    $entries = [];
+    $value = preg_replace('/\s+/u', ' ', $value);
+    return trim(str_replace(["{", "}"], "", $value));
+}
+
+/**
+ * Read the fields of an entry : name = {value} | "value" | number.
+ * @param string $text The text following the key of the entry.
+ * @return array ['fields' => name => value, 'complete' => false if a part of the text couldn't be read].
+ */
+function parseBibFields(string $text):array
+{
+    $fields = [];
+    $length = strlen($text);
+    $pos    = 0;
+
+    while ($pos < $length && preg_match('/\G[\s,]*([A-Za-z][A-Za-z0-9_\-]*)\s*=\s*/', $text, $match, 0, $pos)) {
+        $pos = $pos + strlen($match[0]);
+        if ($pos >= $length) {
+            return ["fields" => $fields, "complete" => false];
+        }
+
+        if ($text[$pos] === "{") {
+            $value = readBraced($text, $pos);
+            if ($value === null) {
+                return ["fields" => $fields, "complete" => false];
+            }
+        } elseif ($text[$pos] === '"') {
+            $value = readQuoted($text, $pos);
+        } else {
+            $end   = $pos + strcspn($text, ",", $pos);
+            $value = substr($text, $pos, $end - $pos);
+            $pos   = $end;
+        }
+        $fields[strtolower($match[1])] = cleanBibValue($value);
+    }
+
+    // S'il reste du texte, il n'a pas pu être lu comme "champ = valeur"
+    $remaining = trim(substr($text, min($pos, $length)), " \t\r\n,");
+    return ["fields" => $fields, "complete" => $remaining === ""];
+}
+
+/**
+ * Read the content of a .bib file.
+ * @param string $content The content of the file (UTF-8).
+ * @return array ['entries' => list of ('type', 'cle', 'ligne', 'fields'), 'warnings' => anomalies of the file (text)].
+ */
+function parseBib(string $content):array
+{
+    $entries  = [];
     $warnings = [];
-    $pos = 0;
-    $len = strlen($content);
-    $lineAt = 0;     // position jusqu'à laquelle les lignes ont été comptées
-    $line = 1;
+    $pos      = 0;
 
-    while ($pos < $len && preg_match('/@\s*([A-Za-z]+)\s*\{/', $content, $m, PREG_OFFSET_CAPTURE, $pos)) {
-        $type = strtolower($m[1][0]);
-        $start = $m[0][1];
-        $line += substr_count($content, "\n", $lineAt, $start - $lineAt);
-        $lineAt = $start;
+    while (preg_match('/@\s*([A-Za-z]+)\s*\{/', $content, $match, PREG_OFFSET_CAPTURE, $pos)) {
+        $type  = strtolower($match[1][0]);
+        $start = $match[0][1];
+        $line  = substr_count($content, "\n", 0, $start) + 1;
 
-        $bracePos = $start + strlen($m[0][0]) - 1;        // position du "{"
-        $end = $bracePos;
-        $body = readBraced($content, $end);
+        // Lecture de toute l'entrée, depuis son accolade ouvrante
+        $pos  = $start + strlen($match[0][0]) - 1;
+        $body = readBraced($content, $pos);
         if ($body === null) {
             $warnings[] = "Ligne $line : l'entrée @$type n'est pas terminée (accolade fermante manquante). "
                 . "Cette entrée et la suite du fichier n'ont pas pu être lues.";
             break;
         }
-        $pos = $end;
+        if (in_array($type, BIB_IGNORED_TYPES)) {
+            continue;
+        }
 
-        if (in_array($type, BIB_IGNORED_TYPES, true)) continue;
-
-        // Clé = tout ce qui précède la première virgule
+        // La clé est tout ce qui précède la première virgule
         $comma = strpos($body, ",");
         if ($comma === false) {
             $warnings[] = "Ligne $line : l'entrée @$type n'a ni clé ni champs, elle est ignorée.";
             continue;
         }
-        $cle = trim(substr($body, 0, $comma));
-        $rest = substr($body, $comma + 1);
-
-        // Champs : nom = {valeur} | "valeur" | nombre
-        $fields = [];
-        $i = 0;
-        $n = strlen($rest);
-        $broken = false;
-        while ($i < $n) {
-            if (!preg_match('/\G[\s,]*([A-Za-z][A-Za-z0-9_\-]*)\s*=\s*/', $rest, $fm, 0, $i)) break;
-            $name = strtolower($fm[1]);
-            $i += strlen($fm[0]);
-            if ($i >= $n) { $broken = true; break; }
-
-            if ($rest[$i] === "{") {
-                $value = readBraced($rest, $i);
-                if ($value === null) { $broken = true; break; }
-            } elseif ($rest[$i] === '"') {
-                $j = $i + 1;
-                $depth = 0;
-                while ($j < $n && !($rest[$j] === '"' && $depth === 0)) {
-                    if ($rest[$j] === "\\") $j++;
-                    elseif ($rest[$j] === "{") $depth++;
-                    elseif ($rest[$j] === "}") $depth--;
-                    $j++;
-                }
-                $value = substr($rest, $i + 1, $j - $i - 1);
-                $i = $j + 1;
-            } else {
-                $j = strcspn($rest, ",", $i) + $i;
-                $value = trim(substr($rest, $i, $j - $i));
-                $i = $j;
-            }
-            $fields[$name] = cleanBibValue($value);
-        }
-        // Du texte restant qui n'a pas pu être lu comme "champ = valeur"
-        if ($broken || trim(substr($rest, min($i, $n)), " \t\r\n,") !== "") {
-            $warnings[] = "Ligne $line : une partie de l'entrée « $cle » n'a pas pu être lue (syntaxe BibTeX incorrecte), "
+        $key    = trim(substr($body, 0, $comma));
+        $result = parseBibFields(substr($body, $comma + 1));
+        if (!$result["complete"]) {
+            $warnings[] = "Ligne $line : une partie de l'entrée « $key » n'a pas pu être lue (syntaxe BibTeX incorrecte), "
                 . "les champs suivants sont absents.";
         }
 
-        $entries[] = ["type" => $type, "cle" => $cle, "ligne" => $line, "fields" => $fields];
+        $entries[] = ["type" => $type, "cle" => $key, "ligne" => $line, "fields" => $result["fields"]];
     }
     return ["entries" => $entries, "warnings" => $warnings];
 }
 
-// ---------------------------------------------------------------------
-// Rapport d'anomalies
-// ---------------------------------------------------------------------
+// =====================================================================
+// CO-AUTEURS
+// =====================================================================
 
 /**
- * Analyse les entrées et ajoute à chacune : "status" (ok | warning | error) et "issues" (liste de [niveau, message]).
- *  - error   : l'entrée ne peut pas être importée (titre/clé manquants, doublon...).
- *  - warning : importable, mais une information est manquante ou suspecte.
- *  - info    : simple remarque (champs non conservés, résumé absent...).
- * La comparaison avec la base est refaite à chaque appel : le rapport reflète toujours l'état actuel de la table.
+ * Get the normalized form of a name, used to compare them : lowercase letters only, without accents.
+ * Ex : "Jean-Hélène" -> "jeanhelene".
+ * @param string $name The name.
+ * @return string The normalized name.
  */
-function analyzeEntries(PDO $bdd, array $entries): array
+function normalizeName(string $name):string
 {
-    // Contenu actuel de la table, chargé une seule fois
-    $dbDois = [];
-    $dbNoDoi = [];
-    $dbKeys = [];
-    foreach (getImportedPublications($bdd) as $r) {
-        if ($r["doi"] !== null && $r["doi"] !== "") $dbDois[normalizeDoi($r["doi"])] = true;
-        else $dbNoDoi[$r["cle"] . "\0" . $r["title"]] = true;
-        $dbKeys[$r["cle"]] = true;
+    static $transliterator = null;
+    $transliterator ??= Transliterator::create('Any-Latin; Latin-ASCII; Lower(); [^a-z] Remove');
+
+    // Accents écrits en LaTeX : \'e, \^o, \c c...
+    $name = preg_replace('/\\\\([\'`^"~=.]|[cvuHkr]\s*(?=[a-zA-Z]))/', "", $name);
+    return $transliterator->transliterate($name);
+}
+
+/**
+ * Get all the Users grouped by normalized last name, used to find the co-authors.
+ * @param PDO $bdd The connection to the database.
+ * @return array The Users ('utilisateur', 'nom', 'prenom') by normalized last name.
+ */
+function getUsersByLastName(PDO $bdd):array
+{
+    $rtn = [];
+    foreach (getUser($bdd) as $user) {
+        $rtn[normalizeName($user["nom"])][] = $user;
+    }
+    return $rtn;
+}
+
+/**
+ * Compare the first name written in a .bib file with the one of a User.
+ * @param string $written The first name in the file. Ex : "Marie", "Marie J.", "M.".
+ * @param string $firstname The User's first name.
+ * @return string|null 'complet' if they are the same, 'initiale' if only the initial matches, null if they are different.
+ */
+function compareFirstName(string $written, string $firstname):?string
+{
+    $firstname = normalizeName($firstname);
+    $firstWord = preg_split('/\s+/u', trim($written))[0];
+    if ($firstname === "" || normalizeName($written) === "") {
+        return null;
+    }
+    if (normalizeName($written) === $firstname || normalizeName($firstWord) === $firstname) {
+        return "complet";
     }
 
-    $seenDoi = [];     // doi normalisé => ligne de la 1re occurrence dans le fichier
-    $seenNoDoi = [];
-    $seenKey = [];
-    $currentYear = (int)date("Y");
+    // Prénom abrégé : "M.", "M", "M.-C.", "M. J."
+    if (preg_match('/^(\p{L}(\.|\b)[\s\-]*)+$/u', trim($written)) && normalizeName($written)[0] === $firstname[0]) {
+        return "initiale";
+    }
+    return null;
+}
 
-    foreach ($entries as $idx => $e) {
-        $f = $e["fields"];
+/**
+ * Find the Users matching an author of a .bib file, written "Nom, Prénom" or "Prénom Nom".
+ * @param array $users The Users given by getUsersByLastName.
+ * @param string $author The author.
+ * @return array The matching Users with 'precision' ('complet' or 'initiale').
+ *               If some match with their whole first name, only those are returned.
+ */
+function findAuthor(array $users, string $author):array
+{
+    // Toutes les façons de séparer le prénom du nom
+    $names = [];
+    $parts = array_map("trim", explode(",", $author));
+    if (count($parts) > 1) {
+        $names[] = [end($parts), $parts[0]];
+    } else {
+        $words = preg_split('/\s+/u', trim($author));
+        for ($i = 1; $i < count($words); $i++) {
+            $names[] = [implode(" ", array_slice($words, 0, $i)), implode(" ", array_slice($words, $i))];
+        }
+    }
+
+    $found = ["complet" => [], "initiale" => []];
+    foreach ($names as [$firstname, $lastname]) {
+        foreach ($users[normalizeName($lastname)] ?? [] as $user) {
+            $precision = compareFirstName($firstname, $user["prenom"]);
+            if ($precision !== null) {
+                $user["precision"] = $precision;
+                $found[$precision][$user["utilisateur"]] = $user;
+            }
+        }
+    }
+    return array_values($found["complet"] ?: $found["initiale"]);
+}
+
+/**
+ * Find the Users who are among the authors of a publication.
+ * @param array $users The Users given by getUsersByLastName.
+ * @param string $authors The authors, separated by " and ".
+ * @return array ['coauteurs' => the Users with their 'precision', by User's ID,
+ *                'homonymes' => the authors matching several Users (nobody is chosen)].
+ */
+function findCoAuthors(array $users, string $authors):array
+{
+    $coAuthors = [];
+    $homonyms  = [];
+    foreach (preg_split('/\s+and\s+/i', $authors) as $author) {
+        $matches = findAuthor($users, $author);
+        if (count($matches) === 1) {
+            $coAuthors[$matches[0]["utilisateur"]] = $matches[0];
+        } elseif (count($matches) > 1) {
+            $homonyms[] = trim($author);
+        }
+    }
+    return ["coauteurs" => $coAuthors, "homonymes" => $homonyms];
+}
+
+// =====================================================================
+// RAPPORT D'ANOMALIES
+// =====================================================================
+
+/**
+ * Analyse the entries of a file, compared to the current content of the database.
+ * Each entry receives :
+ *  - 'issues' : list of [level, message], where the level is
+ *      'error' (the entry can't be imported), 'warning' (to be checked) or 'info' (simple remark),
+ *  - 'status' : 'error', 'warning' or 'ok' (the worst level found),
+ *  - 'idexistant' : the id of the publication if it is already in the database (imported by a co-author), else null,
+ *  - 'coauteurs' : the other Users found among the authors and not associated with the publication yet, by User's ID.
+ * @param PDO $bdd The connection to the database.
+ * @param string $user The User's ID.
+ * @param array $entries The entries given by parseBib.
+ * @return array The entries with 'issues', 'status', 'idexistant' and 'coauteurs'.
+ */
+function analyzeEntries(PDO $bdd, string $user, array $entries):array
+{
+    // Publications déjà en base, retrouvées par leur DOI ou, à défaut, par leur clé et leur titre
+    $knownPublications = [];
+    $knownKeys         = [];
+    foreach (getImportedPublications($bdd, $user) as $publication) {
+        $id = getPublicationIdentity($publication["doi"] ?? "", $publication["cle"], $publication["title"]);
+        $knownPublications[$id] = $publication;
+        $knownKeys[$publication["cle"]] = true;
+    }
+
+    $users            = getUsersByLastName($bdd);
+    $seenPublications = [];     // Publications déjà vues dans le fichier => leur ligne
+    $seenKeys         = [];     // Clés déjà vues dans le fichier => leur ligne
+
+    foreach ($entries as $index => $entry) {
+        $key    = $entry["cle"];
+        $title  = $entry["fields"]["title"] ?? "";
+        $doi    = $entry["fields"]["doi"]   ?? "";
+        $id     = getPublicationIdentity($doi, $key, $title);
+        $known  = $knownPublications[$id] ?? null;
         $issues = [];
-        $add = function (string $level, string $msg) use (&$issues) { $issues[] = [$level, $msg]; };
 
-        // --- Erreurs : l'entrée est exclue ---
-        if ($e["cle"] === "") $add("error", "Clé de l'entrée manquante.");
-        if (($f["title"] ?? "") === "") $add("error", "Titre manquant (champ obligatoire).");
-
-        $doi = ($f["doi"] ?? "");
-        $title = ($f["title"] ?? "");
-        if ($doi !== "") {
-            $nd = normalizeDoi($doi);
-            if (isset($dbDois[$nd])) {
-                $add("error", "Doublon : ce DOI existe déjà en base.");
-            }
-            if (isset($seenDoi[$nd])) {
-                $add("error", "Doublon : ce DOI apparaît déjà dans le fichier (ligne " . $seenDoi[$nd] . ").");
-            } else {
-                $seenDoi[$nd] = $e["ligne"];
-            }
+        // Erreurs : l'entrée est exclue
+        if ($key === "") {
+            $issues[] = ["error", "Clé de l'entrée manquante."];
+        }
+        if ($title === "") {
+            $issues[] = ["error", "Titre manquant (champ obligatoire)."];
+        }
+        if ($known && $known["importee"]) {
+            $issues[] = ["error", "Doublon : vous avez déjà importé cette publication."];
+        }
+        if (isset($seenPublications[$id])) {
+            $issues[] = ["error", "Doublon : cette publication apparaît déjà dans le fichier (ligne " . $seenPublications[$id] . ")."];
         } else {
-            $k = $e["cle"] . "\0" . $title;
-            if (isset($dbNoDoi[$k])) $add("error", "Doublon : une publication sans DOI avec la même clé et le même titre existe déjà en base.");
-            if (isset($seenNoDoi[$k])) $add("error", "Doublon : même clé et même titre déjà présents dans le fichier (ligne " . $seenNoDoi[$k] . ").");
-            else $seenNoDoi[$k] = $e["ligne"];
+            $seenPublications[$id] = $entry["ligne"];
         }
 
-        // --- Avertissements : importable mais à vérifier ---
-        if ($e["cle"] !== "") {
-            if (isset($seenKey[$e["cle"]])) $add("warning", "Clé « " . $e["cle"] . " » déjà utilisée dans le fichier (ligne " . $seenKey[$e["cle"]] . ").");
-            else $seenKey[$e["cle"]] = $e["ligne"];
-            if (isset($dbKeys[$e["cle"]])) $add("warning", "Une publication avec la même clé existe déjà en base.");
+        // Avertissements : l'entrée est importable mais à vérifier
+        if ($known && !$known["importee"] && $known["rattache"]) {
+            $issues[] = ["warning", "Un co-auteur vous a déjà rattaché à cette publication : l'import le confirmera, sans créer de doublon."];
+        } elseif ($known && !$known["importee"]) {
+            $issues[] = ["warning", "Publication déjà en base : vous y serez rattaché comme co-auteur, sans créer de doublon."];
+        } elseif (!$known && isset($knownKeys[$key])) {
+            $issues[] = ["warning", "Une autre publication avec la même clé existe déjà en base."];
         }
-        if ($doi === "") {
-            $add("warning", "DOI absent : la détection des doublons est moins fiable.");
-        } elseif (!preg_match('#10\.\d{4,9}/\S+#', $doi)) {
-            $add("warning", "Le DOI « $doi » n'a pas un format valide.");
-        }
-        if (($f["year"] ?? "") === "") {
-            $add("warning", "Année manquante.");
-        } elseif (!preg_match('/^\d{4}$/', $f["year"])) {
-            $add("warning", "Année « " . $f["year"] . " » non numérique : la valeur ne sera pas enregistrée.");
-        } elseif ((int)$f["year"] < 1900 || (int)$f["year"] > $currentYear + 2) {
-            $add("warning", "Année « " . $f["year"] . " » peu vraisemblable.");
-        }
-        if (($f["author"] ?? "") === "") $add("warning", "Auteurs manquants.");
-        if ($e["type"] === "article" && ($f["journal"] ?? "") === "") $add("warning", "Revue (journal) manquante pour un article.");
-        if (($f["issn"] ?? "") !== "" && !preg_match('/^\d{4}-?\d{3}[\dXx]$/', $f["issn"])) {
-            $add("warning", "ISSN « " . $f["issn"] . " » invalide (format attendu : 1234-567X).");
-        }
-        if (($f["url"] ?? "") !== "" && !filter_var($f["url"], FILTER_VALIDATE_URL)) {
-            $add("warning", "URL « " . shorten($f["url"], 60) . " » invalide.");
+        if ($key !== "" && isset($seenKeys[$key])) {
+            $issues[] = ["warning", "Clé « $key » déjà utilisée dans le fichier (ligne " . $seenKeys[$key] . ")."];
+        } else {
+            $seenKeys[$key] = $entry["ligne"];
         }
 
-        // --- Informations ---
-        if (($f["abstract"] ?? "") === "") $add("info", "Résumé (abstract) absent.");
-        if (($f["keywords"] ?? "") === "") $add("info", "Mots-clés absents.");
-        $ignored = array_diff(array_keys($f), BIB_FIELDS);
-        if ($ignored) $add("info", "Champs non conservés (pas de colonne correspondante) : " . implode(", ", $ignored) . ".");
+        // Co-auteurs : l'utilisateur et les personnes déjà rattachées ne sont pas proposés
+        $result    = findCoAuthors($users, $entry["fields"]["author"] ?? "");
+        $coAuthors = $result["coauteurs"];
+        unset($coAuthors[$user]);
+        if ($known) {
+            $coAuthors = array_diff_key($coAuthors, array_flip(getPublicationAuthors($bdd, $known["idimport"])));
+        }
+        foreach ($coAuthors as $coAuthor) {
+            if ($coAuthor["precision"] === "initiale") {
+                $issues[] = ["warning", "Prénom abrégé : cochez " . $coAuthor["prenom"] . " " . $coAuthor["nom"] . " s'il s'agit bien de cette personne."];
+            }
+        }
+        foreach ($result["homonymes"] as $homonym) {
+            $issues[] = ["warning", "Plusieurs personnels correspondent à « $homonym » : aucun n'est rattaché."];
+        }
 
+        $issues = array_merge($issues, checkBibFields($entry["type"], $entry["fields"]));
+
+        // Le statut de l'entrée est celui de son anomalie la plus grave
         $levels = array_column($issues, 0);
-        $entries[$idx]["issues"] = $issues;
-        $entries[$idx]["status"] = in_array("error", $levels, true) ? "error"
-            : (in_array("warning", $levels, true) ? "warning" : "ok");
+        $status = "ok";
+        if (in_array("error", $levels)) {
+            $status = "error";
+        } elseif (in_array("warning", $levels)) {
+            $status = "warning";
+        }
+
+        $entries[$index]["issues"]     = $issues;
+        $entries[$index]["status"]     = $status;
+        $entries[$index]["idexistant"] = $known ? (int)$known["idimport"] : null;
+        $entries[$index]["coauteurs"]  = $coAuthors;
     }
     return $entries;
 }
 
-/** Compte les entrées par statut : ["ok"=>, "warning"=>, "error"=>]. */
-function countStatus(array $entries): array
-{
-    $c = ["ok" => 0, "warning" => 0, "error" => 0];
-    foreach ($entries as $e) $c[$e["status"]]++;
-    return $c;
-}
-
-// ---------------------------------------------------------------------
-// Requêtes SQL (table ImportPublication)
-// ---------------------------------------------------------------------
-
 /**
- * Donne la clé, le titre et le DOI de toutes les publications déjà importées.
- * Sert à détecter les doublons avant l'import.
- * @param PDO $bdd The connection to the database.
- * @return array Les lignes de la table, avec les colonnes cle, title et doi.
+ * Get the text identifying a publication : its DOI or, if it has none, its key and title.
+ * @param string $doi The publication's DOI (can be empty).
+ * @param string $key The publication's BibTeX key.
+ * @param string $title The publication's title.
+ * @return string The identity, equal for two entries describing the same publication.
  */
-function getImportedPublications(PDO $bdd): array
+function getPublicationIdentity(string $doi, string $key, string $title):string
 {
-    return $bdd->query("SELECT cle, title, doi FROM ImportPublication")->fetchAll();
+    return $doi !== "" ? "doi:" . normalizeDoi($doi) : "cle:" . $key . "\0" . $title;
 }
 
 /**
- * Insère les entrées données (déjà filtrées) dans ImportPublication, en une seule transaction.
- * @param PDO $bdd The connection to the database.
- * @param array $entries Les entrées analysées ("type", "cle", "fields").
- * @return array ["inserted" => int, "skipped" => int (refusées par la base), "error" => string|null]
+ * Check the fields of an entry : missing or suspicious values.
+ * @param string $type The BibTeX type of the entry.
+ * @param array $fields The fields of the entry (name => value).
+ * @return array The anomalies : list of [level, message], 'warning' or 'info' only.
  */
-function insertEntries(PDO $bdd, array $entries): array
+function checkBibFields(string $type, array $fields):array
 {
-    $result = ["inserted" => 0, "skipped" => 0, "error" => null];
-    if (!$entries) return $result;
+    $issues = [];
+    $doi    = $fields["doi"]  ?? "";
+    $year   = $fields["year"] ?? "";
+    $issn   = $fields["issn"] ?? "";
+    $url    = $fields["url"]  ?? "";
 
-    $insert = $bdd->prepare(
-        "INSERT INTO ImportPublication (typeEntree, cle, title, journal, volume, pages, year, issn, doi, url, author, keywords, abstract)
-         VALUES (:type, :cle, :title, :journal, :volume, :pages, :year, :issn, :doi, :url, :author, :keywords, :abstract)
-         ON CONFLICT (doi) DO NOTHING"
-    );
+    if ($doi === "") {
+        $issues[] = ["warning", "DOI absent : la détection des doublons est moins fiable."];
+    } elseif (!preg_match('#10\.\d{4,9}/\S+#', $doi)) {
+        $issues[] = ["warning", "Le DOI « $doi » n'a pas un format valide."];
+    }
+
+    if ($year === "") {
+        $issues[] = ["warning", "Année manquante."];
+    } elseif (!preg_match('/^\d{4}$/', $year)) {
+        $issues[] = ["warning", "Année « $year » non numérique : la valeur ne sera pas enregistrée."];
+    } elseif ((int)$year < 1900 || (int)$year > (int)date("Y") + 2) {
+        $issues[] = ["warning", "Année « $year » peu vraisemblable."];
+    }
+
+    if (($fields["author"] ?? "") === "") {
+        $issues[] = ["warning", "Auteurs manquants."];
+    }
+    if ($type === "article" && ($fields["journal"] ?? "") === "") {
+        $issues[] = ["warning", "Revue (journal) manquante pour un article."];
+    }
+    if ($issn !== "" && !preg_match('/^\d{4}-?\d{3}[\dXx]$/', $issn)) {
+        $issues[] = ["warning", "ISSN « $issn » invalide (format attendu : 1234-567X)."];
+    }
+    if ($url !== "" && !filter_var($url, FILTER_VALIDATE_URL)) {
+        $issues[] = ["warning", "URL « " . shorten($url, 60) . " » invalide."];
+    }
+
+    if (($fields["abstract"] ?? "") === "") {
+        $issues[] = ["info", "Résumé (abstract) absent."];
+    }
+    if (($fields["keywords"] ?? "") === "") {
+        $issues[] = ["info", "Mots-clés absents."];
+    }
+    $ignored = array_diff(array_keys($fields), BIB_FIELDS);
+    if (count($ignored) > 0) {
+        $issues[] = ["info", "Champs non conservés (pas de colonne correspondante) : " . implode(", ", $ignored) . "."];
+    }
+    return $issues;
+}
+
+/**
+ * Count the entries by status.
+ * @param array $entries The entries given by analyzeEntries.
+ * @return array The number of entries ('ok', 'warning', 'error').
+ */
+function countStatus(array $entries):array
+{
+    $count = ["ok" => 0, "warning" => 0, "error" => 0];
+    foreach ($entries as $entry) {
+        $count[$entry["status"]]++;
+    }
+    return $count;
+}
+
+// =====================================================================
+// PUBLICATIONS
+// =====================================================================
+
+/**
+ * Get all the publications already imported, used to find the duplicates.
+ * @param PDO $bdd The connection to the database.
+ * @param string $user The User's ID.
+ * @return array The publications ('idimport', 'cle', 'title', 'doi',
+ *               'rattache' : true if the User is one of its authors, 'importee' : true if they imported it themselves).
+ */
+function getImportedPublications(PDO $bdd, string $user):array
+{
+    return prepareAndExecute($bdd,
+        "SELECT p.idimport, p.cle, p.title, p.doi,
+                COUNT(pu.idlot) > 0 AS rattache,
+                COUNT(l.idlot) > 0 AS importee
+         FROM importpublication p
+         LEFT JOIN publicationutilisateur pu ON pu.idimport = p.idimport AND pu.utilisateur = ?
+         LEFT JOIN lotimport l ON l.idlot = pu.idlot AND l.utilisateur = pu.utilisateur
+         GROUP BY p.idimport",
+        [$user])->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Add a new publication. If its DOI is already in the database, nothing is added.
+ * @param PDO $bdd The connection to the database.
+ * @param int $idLot The import creating the publication.
+ * @param array $entry The entry ('type', 'cle', 'fields').
+ * @return int|null The id of the new publication, null if its DOI already exists.
+ */
+function addPublication(PDO $bdd, int $idLot, array $entry):?int
+{
+    $values = [$idLot, $entry["type"], $entry["cle"]];
+    foreach (BIB_FIELDS as $field) {
+        $value = $entry["fields"][$field] ?? "";
+        if ($field === "year" && !preg_match('/^\d{4}$/', $value)) {
+            $value = "";
+        }
+        $values[] = $value !== "" ? $value : null;
+    }
+
+    $id = prepareAndExecute($bdd,
+        "INSERT INTO importpublication (idlot, typeentree, cle, " . implode(", ", BIB_FIELDS) . ")
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (doi) DO NOTHING RETURNING idimport", $values)->fetchColumn();
+    return $id === false ? null : $id;
+}
+
+/**
+ * Get the Users associated with a publication.
+ * @param PDO $bdd The connection to the database.
+ * @param int $idPublication The publication's ID.
+ * @return array The Users' IDs (list of strings).
+ */
+function getPublicationAuthors(PDO $bdd, int $idPublication):array
+{
+    return prepareAndExecute($bdd, "SELECT DISTINCT utilisateur FROM publicationutilisateur WHERE idimport = ?",
+        [$idPublication])->fetchAll(PDO::FETCH_COLUMN);
+}
+
+/**
+ * Check if a User imported a publication themselves (and didn't cancel this import).
+ * @param PDO $bdd The connection to the database.
+ * @param int $idPublication The publication's ID.
+ * @param string $user The User's ID.
+ * @return bool
+ */
+function hasImportedPublication(PDO $bdd, int $idPublication, string $user):bool
+{
+    return prepareAndExecute($bdd,
+        "SELECT 1 FROM publicationutilisateur pu
+         JOIN lotimport l ON l.idlot = pu.idlot AND l.utilisateur = pu.utilisateur
+         WHERE pu.idimport = ? AND pu.utilisateur = ?", [$idPublication, $user])->fetchColumn() !== false;
+}
+
+/**
+ * Associate a User with a publication, as one of its authors.
+ * @param PDO $bdd The connection to the database.
+ * @param int $idPublication The publication's ID.
+ * @param string $user The User's ID.
+ * @param int $idLot The import creating this association.
+ * @return void
+ */
+function addPublicationAuthor(PDO $bdd, int $idPublication, string $user, int $idLot):void
+{
+    prepareAndExecute($bdd, "INSERT INTO publicationutilisateur (idimport, utilisateur, idlot) VALUES (?, ?, ?)",
+        [$idPublication, $user, $idLot]);
+}
+
+// =====================================================================
+// IMPORTS (LOTS)
+// =====================================================================
+
+/**
+ * Validate an import : add the new publications and associate the User with all of them (all or nothing).
+ * A publication already imported by a co-author isn't added again, the User is only associated with it.
+ * The co-authors of each entry are associated too, except those who already are.
+ * @param PDO $bdd The connection to the database.
+ * @param string $user The User's ID.
+ * @param string $filename The name of the imported file.
+ * @param array $entries The entries to import, given by analyzeEntries ('coauteurs' : only those to associate).
+ * @return array The number of publications 'ajoutees' (new) and 'rattachees' (already in the database),
+ *               and the number of 'coauteurs' associated.
+ * @throws PDOException If the import failed, nothing is saved.
+ */
+function addImport(PDO $bdd, string $user, string $filename, array $entries):array
+{
+    $added     = 0;
+    $linked    = 0;
+    $coAuthors = 0;
 
     $bdd->beginTransaction();
     try {
-        foreach ($entries as $e) {
-            $f = $e["fields"];
-            $year = (isset($f["year"]) && preg_match('/^\d{4}$/', $f["year"])) ? (int)$f["year"] : null;
-            $insert->execute([
-                "type"     => $e["type"],
-                "cle"      => $e["cle"],
-                "title"    => $f["title"],
-                "journal"  => ($f["journal"] ?? "") ?: null,
-                "volume"   => ($f["volume"] ?? "") ?: null,
-                "pages"    => ($f["pages"] ?? "") ?: null,
-                "year"     => $year,
-                "issn"     => ($f["issn"] ?? "") ?: null,
-                "doi"      => ($f["doi"] ?? "") ?: null,
-                "url"      => ($f["url"] ?? "") ?: null,
-                "author"   => ($f["author"] ?? "") ?: null,
-                "keywords" => ($f["keywords"] ?? "") ?: null,
-                "abstract" => ($f["abstract"] ?? "") ?: null,
-            ]);
-            if ($insert->rowCount() > 0) $result["inserted"]++;
-            else $result["skipped"]++;
+        $idLot = (int) prepareAndExecute($bdd,
+            "INSERT INTO lotimport (utilisateur, fichier, nbpublications) VALUES (?, ?, ?) RETURNING idlot",
+            [$user, $filename, count($entries)])->fetchColumn();
+
+        foreach ($entries as $entry) {
+            $idPublication = $entry["idexistant"];
+            $isNew         = false;
+            if ($idPublication === null) {
+                $idPublication = addPublication($bdd, $idLot, $entry);
+                $isNew         = $idPublication !== null;
+            }
+            if ($idPublication === null) {
+                // Un co-auteur a importé la même publication entre l'analyse et l'ajout
+                $idPublication = (int) prepareAndExecute($bdd, "SELECT idimport FROM importpublication WHERE doi = ?",
+                    [$entry["fields"]["doi"]])->fetchColumn();
+            }
+
+            // Publication déjà importée par l'utilisateur (par exemple depuis un autre onglet)
+            if (hasImportedPublication($bdd, $idPublication, $user)) {
+                continue;
+            }
+            addPublicationAuthor($bdd, $idPublication, $user, $idLot);
+            if ($isNew) {
+                $added++;
+            } else {
+                $linked++;
+            }
+
+            $alreadyLinked = getPublicationAuthors($bdd, $idPublication);
+            foreach (array_keys($entry["coauteurs"]) as $coAuthor) {
+                if (!in_array($coAuthor, $alreadyLinked)) {
+                    addPublicationAuthor($bdd, $idPublication, $coAuthor, $idLot);
+                    $coAuthors++;
+                }
+            }
+        }
+
+        if ($added + $linked === 0) {
+            $bdd->rollBack();       // Rien de nouveau : on ne garde pas un import vide
+        } else {
+            prepareAndExecute($bdd, "UPDATE lotimport SET nbpublications = ? WHERE idlot = ?", [$added + $linked, $idLot]);
+            $bdd->commit();
+        }
+    }
+    catch (PDOException $e) {
+        $bdd->rollBack();
+        throw $e;
+    }
+    return ["ajoutees" => $added, "rattachees" => $linked, "coauteurs" => $coAuthors];
+}
+
+/**
+ * Get all the validated imports of a User (including the cancelled ones), from the newest to the oldest.
+ * @param PDO $bdd The connection to the database.
+ * @param string $user The User's ID.
+ * @return array The imports ('idlot', 'fichier', 'nbpublications', 'date_import', 'date_annulation' : null if not cancelled).
+ */
+function getUserImports(PDO $bdd, string $user):array
+{
+    return prepareAndExecute($bdd,
+        "SELECT idlot, fichier, nbpublications,
+                to_char(date_import, 'DD/MM/YYYY HH24:MI') AS date_import,
+                to_char(date_annulation, 'DD/MM/YYYY HH24:MI') AS date_annulation
+         FROM lotimport
+         WHERE utilisateur = ?
+         ORDER BY idlot DESC",
+        [$user])->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Cancel a validated import (all or nothing) : all the associations it created are removed (User and co-authors).
+ * A publication is deleted only if it comes from an import and nobody is associated with it anymore.
+ * @param PDO $bdd The connection to the database.
+ * @param string $user The User's ID, who can only cancel their own imports.
+ * @param int $idLot The import's ID.
+ * @return array|null The number of publications 'supprimees' and 'conservees',
+ *                    null if the import doesn't exist, belongs to someone else or is already cancelled.
+ * @throws PDOException If the cancellation failed, nothing is changed.
+ */
+function cancelImport(PDO $bdd, string $user, int $idLot):?array
+{
+    $deleted = 0;
+
+    $bdd->beginTransaction();
+    try {
+        $cancelled = prepareAndExecute($bdd,
+            "UPDATE lotimport SET date_annulation = NOW()
+             WHERE idlot = ? AND utilisateur = ? AND date_annulation IS NULL", [$idLot, $user])->rowCount();
+        if ($cancelled === 0) {
+            $bdd->rollBack();
+            return null;
+        }
+
+        // Publications concernées (une ligne par personne rattachée)
+        $publications = array_unique(prepareAndExecute($bdd, "DELETE FROM publicationutilisateur WHERE idlot = ? RETURNING idimport",
+            [$idLot])->fetchAll(PDO::FETCH_COLUMN));
+
+        foreach ($publications as $idPublication) {
+            $deleted += prepareAndExecute($bdd,
+                "DELETE FROM importpublication p
+                 WHERE p.idimport = ? AND p.idlot IS NOT NULL
+                   AND NOT EXISTS (SELECT 1 FROM publicationutilisateur pu WHERE pu.idimport = p.idimport)",
+                [$idPublication])->rowCount();
         }
         $bdd->commit();
-    } catch (PDOException $e) {
-        $bdd->rollBack();
-        $result["inserted"] = 0;
-        $result["error"] = "Erreur base de données : aucune entrée n'a été importée.";
     }
-    return $result;
+    catch (PDOException $e) {
+        $bdd->rollBack();
+        throw $e;
+    }
+    return ["supprimees" => $deleted, "conservees" => count($publications) - $deleted];
 }

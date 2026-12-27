@@ -6,7 +6,7 @@
 DROP TABLE IF EXISTS Attribut, FichePersonnel, RoleUtilisateur, Permission, MatriceDroit,
     Catalogue, Activite, ActiviteUtilisateur,
     Structure, Rattachement, Historique, HistoriqueQuotite,
-    ImportPublication, Categorie, Type CASCADE;
+    PublicationUtilisateur, ImportPublication, LotImport, Categorie, Type CASCADE;
 
 -- ---------------------------------------------------------------------
 -- Attributs (rôles, statuts, participations) et droits
@@ -114,6 +114,16 @@ CREATE TABLE ActiviteUtilisateur (
 -- ---------------------------------------------------------------------
 -- Imports de publications (prévisualisation -> anomalies -> validation)
 -- ---------------------------------------------------------------------
+-- Un lot = un import validé. Il permet de retrouver, et donc de retirer, ce que cet import a ajouté. Un lot annulé est conservé (date_annulation renseignée) pour garder une trace.
+CREATE TABLE LotImport (
+    idLot           INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    utilisateur     TEXT NOT NULL REFERENCES FichePersonnel(utilisateur),   -- auteur de l'import
+    fichier         TEXT NOT NULL,                                          -- nom du fichier .bib
+    nbPublications  INT NOT NULL CHECK (nbPublications > 0),                -- publications liées à l'utilisateur par cet import
+    date_import     TIMESTAMP NOT NULL DEFAULT NOW(),
+    date_annulation TIMESTAMP                                               -- NULL tant que l'import n'est pas annulé
+);
+
 -- ---------------------------------------------------------------------
 -- Import de publications depuis un fichier .bib
 -- Une ligne = une entrée du fichier. Les colonnes portent le nom des lignes du .bib
@@ -133,7 +143,19 @@ CREATE TABLE ImportPublication (
     url         TEXT,
     author      TEXT,                 -- auteurs séparés par " and ", comme dans le .bib
     keywords    TEXT,
-    abstract    TEXT
+    abstract    TEXT,
+    idLot       INT REFERENCES LotImport(idLot)   -- import qui a créé la publication (NULL si inconnu : jeu de test)
+);
+
+-- Auteurs d'une publication importée. Une publication n'existe qu'une fois en base : si un co-auteur
+-- l'importe à son tour, il est rattaché à la publication existante au lieu d'en créer une seconde.
+-- L'import rattache aussi les co-auteurs reconnus parmi les personnels : une personne peut donc être
+-- rattachée par plusieurs imports (le sien et ceux de ses co-auteurs), d'où idLot dans la clé.
+CREATE TABLE PublicationUtilisateur (
+    idImport    INT     NOT NULL REFERENCES ImportPublication(idImport),
+    utilisateur TEXT    NOT NULL REFERENCES FichePersonnel(utilisateur),
+    idLot       INT     NOT NULL REFERENCES LotImport(idLot),   -- import qui a créé ce rattachement
+    PRIMARY KEY (idImport, utilisateur, idLot)
 );
 
 -- ---------------------------------------------------------------------

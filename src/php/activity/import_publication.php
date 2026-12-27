@@ -1,18 +1,6 @@
 <?php
-/**
- * Page d'import de publications depuis un fichier .bib (BibTeX), en 3 étapes :
- *   1. Prévisualisation : le fichier est lu et analysé, rien n'est écrit en base.
- *   2. Rapport d'anomalies : erreurs (entrée exclue), avertissements et informations, entrée par entrée.
- *   3. Validation : seules les entrées cochées et sans erreur sont insérées dans ImportPublication.
- *
- * À placer dans src/php/activity/. La lecture du .bib, le rapport d'anomalies et les requêtes SQL
- * sont dans utils/import_publication_utils.php, le style dans css/special_style/import.css.
- * Le fichier envoyé n'est JAMAIS stocké : on lit son contenu depuis le fichier temporaire de PHP,
- * on l'analyse, et seules les entrées extraites sont gardées en session entre la prévisualisation
- * et la validation. Aucune extension PHP optionnelle (mbstring...) n'est requise.
- */
 // ==================================================================================
-// Page managing activities import.
+// Import publications from a .bib file (BibTeX).
 // ==================================================================================
 
 // Relative path to the PHP file, used as a reference within the website pages.
@@ -23,7 +11,6 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 $_SESSION["__auth__"] = $_PHP;
 require_once $_PHP . "auth/check.php";
-require_once $_PHP . "utils/user_utils.php";
 require_once $_PHP . "utils/import_publication_utils.php";
 // ==================================================================================
 /**Variable declaration.
@@ -34,257 +21,280 @@ require_once $_PHP . "utils/import_publication_utils.php";
 
 // Basic page state
 $state_default = 0;     // Everything is fine
-$state_success = 1;     // It work GG
-$state_error   = -1;    // Skill issue
+$state_success = 1;     // L'import a été validé
+$state_error   = -1;    // Erreur de la base de données
 $page_state    = $state_default;
 
-// Même droit que le panneau admin ("Accéder à des fonctions admin")
-// FIXME: I don't think it should check for that.
-if (!hasPermission($bdd, $_SESSION["username"], 301)) {
-    header("Location:" . $_PHP . "index.php");
-    exit;
-}
+// Advanced page state
+$state_abandoned     = 2;     // La prévisualisation a été abandonnée
+$state_InvalidForm   = -2;    // Le formulaire a expiré
+$state_noFile        = -3;    // Aucun fichier n'a été envoyé
+$state_fileTooBig    = -4;    // Le fichier dépasse la taille maximale
+$state_uploadError   = -5;    // Le fichier n'a pas pu être envoyé
+$state_wrongFormat   = -6;    // Le fichier n'est pas un .bib
+$state_noEntry       = -7;    // Aucune entrée n'a été trouvée dans le fichier
+$state_tooManyEntries= -8;    // Le fichier contient trop d'entrées
+$state_noPreview     = -9;    // Aucune prévisualisation n'est en cours
+$state_noSelection   = -10;   // Aucune entrée n'a été cochée
 
-// ---------------------------------------------------------------------
-// Traitement des formulaires (Post/Redirect/Get : l'état passe par la session)
-// ---------------------------------------------------------------------
+// Rough data used to define information used in the file.
+$username = $_SESSION["username"];
 if (empty($_SESSION["import_csrf"])) {
     $_SESSION["import_csrf"] = bin2hex(random_bytes(16));
 }
 $csrf = $_SESSION["import_csrf"];
 
-if (($_SERVER["REQUEST_METHOD"] ?? "") === "POST") {
-    $result = null;   // message affiché après l'action : ["type" => ok|error, "lines" => [...]]
-    $action = $_POST["action"] ?? "";
+$nom_statut = ["ok" => "OK", "warning" => "À vérifier", "error" => "Erreur"];
+$nom_niveau = ["error" => "Erreur", "warning" => "Avertissement", "info" => "Info"];
 
-    if (!hash_equals($csrf, (string)($_POST["csrf"] ?? ""))) {
-        // Soit le jeton est faux, soit le fichier dépasse post_max_size et PHP a vidé tout le formulaire
-        $tooBig = (int)($_SERVER["CONTENT_LENGTH"] ?? 0) > 0 && !$_POST && !$_FILES;
-        $result = ["type" => "error", "lines" => [$tooBig ? "Le fichier dépasse la taille maximale acceptée par le serveur." : "Formulaire expiré ou invalide, veuillez recommencer."]];
+// Placeholders
+$bilan         = [];    // Nombre de publications concernées par la dernière action
+$liste_entrees = [];
+$nb_par_statut = [];
 
-    } elseif ($action === "preview") {
-        // ÉTAPE 1 : lecture + analyse du fichier, sans rien écrire en base
+// ---------------------------------------------------------------------
+// 1. Traitement des formulaires
+//    La page est ensuite rechargée : le résultat passe par la session.
+// ---------------------------------------------------------------------
+if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST") {
+    if (count($_POST) == 0) {
+        // PHP vide le formulaire quand l'envoi dépasse la taille acceptée par le serveur
+        $page_state = $state_fileTooBig;
+    } elseif (!hash_equals($csrf, (string)($_POST["csrf"] ?? ""))) {
+        $page_state = $state_InvalidForm;
+    }
+
+    // Étape 1 : lecture du fichier, sans rien écrire en base
+    elseif (isset($_POST["previsualiser"])) {
         unset($_SESSION["import_preview"]);
-        $file = $_FILES["bib_file"] ?? null;
+        $fichier = $_FILES["bib_file"] ?? null;
 
-        if ($file === null || $file["error"] === UPLOAD_ERR_NO_FILE) {
-            $msg = "Aucun fichier sélectionné.";
-        } elseif ($file["error"] === UPLOAD_ERR_INI_SIZE || $file["error"] === UPLOAD_ERR_FORM_SIZE) {
-            $msg = "Le fichier dépasse la taille maximale acceptée.";
-        } elseif ($file["error"] !== UPLOAD_ERR_OK) {
-            $msg = "Le fichier n'a pas pu être envoyé (code " . (int)$file["error"] . ").";
-        } elseif (strtolower(pathinfo($file["name"], PATHINFO_EXTENSION)) !== "bib") {
-            $msg = "Le fichier doit avoir l'extension .bib.";
-        } elseif ($file["size"] > MAX_BIB_SIZE) {
-            $msg = "Le fichier dépasse 5 Mo.";
-        } elseif (!is_uploaded_file($file["tmp_name"])) {
-            $msg = "Envoi de fichier invalide.";
+        if ($fichier == null || $fichier["error"] == UPLOAD_ERR_NO_FILE) {
+            $page_state = $state_noFile;
+        } elseif ($fichier["error"] == UPLOAD_ERR_INI_SIZE || $fichier["size"] > MAX_BIB_SIZE) {
+            $page_state = $state_fileTooBig;
+        } elseif ($fichier["error"] != UPLOAD_ERR_OK) {
+            $page_state = $state_uploadError;
+        } elseif (strtolower(pathinfo($fichier["name"], PATHINFO_EXTENSION)) != "bib") {
+            $page_state = $state_wrongFormat;
         } else {
-            $msg = null;
-            // On ne lit que le contenu : le fichier n'est ni déplacé ni copié.
-            $content = file_get_contents($file["tmp_name"]);
-            $content = preg_replace('/^\xEF\xBB\xBF/', "", $content);          // retire un éventuel BOM
-            if (preg_match('//u', $content) !== 1) {
-                // Pas de l'UTF-8 valide : on le considère comme de l'ISO-8859-1 (Latin-1) et on convertit
-                $content = preg_replace_callback('/[\x80-\xFF]/', function ($m) {
-                    $b = ord($m[0]);
-                    return $b < 0xC0 ? "\xC2" . chr($b) : "\xC3" . chr($b - 64);
-                }, $content);
-            }
+            // Le fichier n'est pas conservé : seules ses entrées sont gardées en session
+            $contenu = parseBib(convertToUtf8(file_get_contents($fichier["tmp_name"])));
 
-            $parsed = parseBib($content);
-            unset($content);
-            if (!$parsed["entries"]) {
-                $msg = "Aucune entrée BibTeX n'a été trouvée dans ce fichier." . ($parsed["warnings"] ? " " . implode(" ", $parsed["warnings"]) : "");
-            } elseif (count($parsed["entries"]) > MAX_ENTRIES) {
-                $msg = "Le fichier contient plus de " . MAX_ENTRIES . " entrées : veuillez le découper.";
+            if (count($contenu["entries"]) == 0) {
+                $page_state = $state_noEntry;
+            } elseif (count($contenu["entries"]) > MAX_ENTRIES) {
+                $page_state = $state_tooManyEntries;
             } else {
-                // Seul le contenu extrait est gardé, le temps de la prévisualisation
                 $_SESSION["import_preview"] = [
-                        "filename" => basename($file["name"]),
-                        "entries"  => $parsed["entries"],
-                        "warnings" => $parsed["warnings"],
+                    "filename" => basename($fichier["name"]),
+                    "entries"  => $contenu["entries"],
+                    "warnings" => $contenu["warnings"]
                 ];
             }
         }
-        if ($msg !== null) $result = ["type" => "error", "lines" => [$msg]];
+    }
 
-    } elseif ($action === "confirm") {
-        // ÉTAPE 3 : validation. L'analyse est refaite sur l'état actuel de la base avant toute insertion.
-        $preview = $_SESSION["import_preview"] ?? null;
-        if ($preview === null) {
-            $result = ["type" => "error", "lines" => ["Aucune prévisualisation en cours, veuillez réimporter le fichier."]];
+    // Étape 3 : validation des entrées cochées
+    elseif (isset($_POST["valider"])) {
+        if (!isset($_SESSION["import_preview"])) {
+            $page_state = $state_noPreview;
         } else {
-            $analysed = analyzeEntries($bdd, $preview["entries"]);
-            $selected = array_map("intval", (array)($_POST["selected"] ?? []));
-            $toInsert = [];
-            $unchecked = 0;
-            $excluded = 0;
-            foreach ($analysed as $idx => $e) {
-                if ($e["status"] === "error") { $excluded++; continue; }
-                if (in_array($idx, $selected, true)) $toInsert[] = $e;
-                else $unchecked++;
+            // L'analyse est refaite : la base a pu changer depuis la prévisualisation
+            $entrees_cochees  = (array)($_POST["selected"]  ?? []);
+            $coauteurs_coches = (array)($_POST["coauteurs"] ?? []);
+            $a_importer       = [];
+            foreach (analyzeEntries($bdd, $username, $_SESSION["import_preview"]["entries"]) as $index => $entree) {
+                if ($entree["status"] != "error" && in_array($index, $entrees_cochees)) {
+                    // Seuls les co-auteurs proposés ET cochés sont rattachés
+                    $coches = (array)($coauteurs_coches[$index] ?? []);
+                    $entree["coauteurs"] = array_intersect_key($entree["coauteurs"], array_flip(array_filter($coches, "is_string")));
+                    $a_importer[] = $entree;
+                }
             }
 
-            if (!$toInsert) {
-                $result = ["type" => "error", "lines" => ["Aucune entrée sélectionnée : rien n'a été importé."]];
+            if (count($a_importer) == 0) {
+                $page_state = $state_noSelection;
             } else {
-                $res = insertEntries($bdd, $toInsert);
-                unset($_SESSION["import_preview"]);
-                if ($res["error"] !== null) {
-                    $result = ["type" => "error", "lines" => [$res["error"]]];
-                } else {
-                    $lines = ["Importées : " . $res["inserted"]];
-                    if ($excluded) $lines[] = "Exclues (erreurs) : $excluded";
-                    if ($unchecked) $lines[] = "Décochées : $unchecked";
-                    if ($res["skipped"]) $lines[] = "Refusées par la base (doublon de DOI) : " . $res["skipped"];
-                    $result = ["type" => "ok", "lines" => $lines];
+                try {
+                    $bilan = addImport($bdd, $username, $_SESSION["import_preview"]["filename"], $a_importer);
+                    unset($_SESSION["import_preview"]);
+                    $page_state = $state_success;
+                }
+                catch (PDOException $e) {
+                    error_log($e->getMessage());
+                    $page_state = $state_error;
                 }
             }
         }
-
-    } elseif ($action === "cancel") {
-        unset($_SESSION["import_preview"]);
-        $result = ["type" => "ok", "lines" => ["Import annulé, rien n'a été enregistré."]];
     }
 
-    $_SESSION["import_result"] = $result;
+    // Abandon de la prévisualisation
+    elseif (isset($_POST["abandonner"])) {
+        unset($_SESSION["import_preview"]);
+        $page_state = $state_abandoned;
+    }
+
+    // Le bouton est envoyé en dernier : s'il manque, PHP a coupé le formulaire, trop long (max_input_vars)
+    else {
+        $page_state = $state_tooManyEntries;
+    }
+
+    $_SESSION["import_result"] = ["state" => $page_state, "bilan" => $bilan];
     header("Location: " . $_SERVER["PHP_SELF"]);
     exit;
 }
 
 // ---------------------------------------------------------------------
-// Affichage (GET)
+// 2. Résultat de la dernière action
 // ---------------------------------------------------------------------
-$result = $_SESSION["import_result"] ?? null;
-unset($_SESSION["import_result"]);
-
-$preview = $_SESSION["import_preview"] ?? null;
-$entries = [];
-$counts = ["ok" => 0, "warning" => 0, "error" => 0];
-if ($preview !== null) {
-    $entries = analyzeEntries($bdd, $preview["entries"]);
-    $counts = countStatus($entries);
+if (isset($_SESSION["import_result"])) {
+    $page_state = $_SESSION["import_result"]["state"];
+    $bilan      = $_SESSION["import_result"]["bilan"];
+    unset($_SESSION["import_result"]);
 }
-$importable = $counts["ok"] + $counts["warning"];
 
-$statusLabel = ["ok" => "OK", "warning" => "À vérifier", "error" => "Erreur"];
-$levelLabel = ["error" => "Erreur", "warning" => "Avertissement", "info" => "Info"];
+// ---------------------------------------------------------------------
+// 3. Prévisualisation en cours
+// ---------------------------------------------------------------------
+$apercu = $_SESSION["import_preview"] ?? null;
+if ($apercu) {
+    $liste_entrees = analyzeEntries($bdd, $username, $apercu["entries"]);
+    $nb_par_statut = countStatus($liste_entrees);
+}
+// ==================================================================================
 ?>
 <!DOCTYPE html>
 <html lang="fr">
     <head>
         <title>Import de publications</title>
         <?php include $_PHP . "utils/shortcut/meta.php"; ?>
+        <link rel="stylesheet" type="text/css" href="../../css/special_style/import.css">
     </head>
 
     <body class="flex-main-column">
         <?php include $_PHP . "utils/shortcut/header.php"; ?>
-        
+
         <h1 class="txt-center">Import de publications</h1>
 
         <section id="main" class="flex-main-row">
             <div class="vertical-placeholder"></div>
 
-            <section id="side-menu" class="d-flex flex-left flex-column">
-                <nav class="bg-color-lg d-flex flex-left flex-column">
-                    <h2 class="txt-center">Navigation</h2>
-                    <a class="link-1" href="../admin/panel.php">Retour au panneau</a>
-                </nav>
-        
-                <section class="bg-color-lg d-flex flex-left flex-column">
-                    <h2 class="txt-center">Informations</h2>
-        
-                    <?php if ($result !== null) { ?>
-                        <h4 class="<?= $result["type"] === "ok" ? "msg-ok" : "msg-error" ?>">
-                            <?= $result["type"] === "ok" ? "Terminé" : "Échec" ?>
-                        </h4>
-                        <?php foreach ($result["lines"] as $line) echo h($line) . "<br>"; ?>
-                    <?php } ?>
-        
-                    <?php if ($preview !== null) { ?>
-                        <h4>Fichier : <?= h($preview["filename"]) ?></h4>
-                        Entrées lues : <?= count($entries) ?><br>
-                        
-                        <span class="msg-ok">OK : <?= $counts["ok"] ?></span><br>
-                        
-                        <span class="lvl-warning">À vérifier : <?= $counts["warning"] ?></span><br>
-                        
-                        <span class="msg-error">Erreurs (exclues) : <?= $counts["error"] ?></span><br>
-                        <br>
-                        
-                        <form method="post" action="import_publication.php" id="cancel-form">
-                            <input type="hidden" name="csrf" value="<?= h($csrf) ?>">
-                            <input type="hidden" name="action" value="cancel">
-                            <button type="submit">Annuler l'import</button>
-                        </form>
-                    <?php } elseif ($result === null) { ?>
-                        <p class="margin-0">Aucun import en cours.</p>
-                    <?php } ?>
-                </section>
-        
-                <div class="horizontal-placeholder"></div>
-            </section>
-        
+            <nav id="side-menu" class="d-flex flex-left flex-column">
+                <h2 class="txt-center">Navigation</h2>
+
+                <a class="link-1" href="cancel_import.php">Mes imports</a>
+                <a class="link-1" href="research_activity.php">Chercher une activité</a>
+                <a class="link-1" href="declare_activity.php">Déclarer une activité</a>
+
+                <h2 class="txt-center">Informations</h2>
+
+                <?php
+                if ($page_state == $state_success) {
+                    echo "<p class='mp-0 msg-ok'>Import validé !</p>";
+                    echo "<p class='mp-0'>Publications ajoutées : " . $bilan["ajoutees"] . "</p>";
+                    echo "<p class='mp-0'>Déjà en base, rattachées à vous : " . $bilan["rattachees"] . "</p>";
+                    echo "<p class='mp-0'>Co-auteurs rattachés : " . $bilan["coauteurs"] . "</p>";
+                } elseif ($page_state == $state_abandoned) {
+                    echo "<p class='mp-0'>Prévisualisation abandonnée, rien n'a été enregistré.</p>";
+                } elseif ($page_state == $state_InvalidForm) {
+                    echo "<p class='mp-0 msg-error'>Formulaire expiré, veuillez recommencer.</p>";
+                } elseif ($page_state == $state_noFile) {
+                    echo "<p class='mp-0 msg-error'>Veuillez choisir un fichier.</p>";
+                } elseif ($page_state == $state_fileTooBig) {
+                    echo "<p class='mp-0 msg-error'>Le fichier dépasse la taille maximale acceptée.</p>";
+                } elseif ($page_state == $state_uploadError) {
+                    echo "<p class='mp-0 msg-error'>Le fichier n'a pas pu être envoyé.</p>";
+                } elseif ($page_state == $state_wrongFormat) {
+                    echo "<p class='mp-0 msg-error'>Le fichier doit avoir l'extension .bib.</p>";
+                } elseif ($page_state == $state_noEntry) {
+                    echo "<p class='mp-0 msg-error'>Aucune publication lisible n'a été trouvée dans ce fichier.</p>";
+                } elseif ($page_state == $state_tooManyEntries) {
+                    echo "<p class='mp-0 msg-error'>Le fichier contient trop d'entrées : veuillez le découper.</p>";
+                } elseif ($page_state == $state_noPreview) {
+                    echo "<p class='mp-0 msg-error'>Aucune prévisualisation en cours, veuillez renvoyer le fichier.</p>";
+                } elseif ($page_state == $state_noSelection) {
+                    echo "<p class='mp-0 msg-error'>Aucune entrée importable n'est cochée : rien n'a été importé.</p>";
+                } elseif ($page_state == $state_error) {
+                    echo "<p class='mp-0 msg-error'>Erreur de la base de données : rien n'a été modifié.</p>";
+                } elseif (!$apercu) {
+                    echo "<p class='mp-0'>Aucun import en cours.</p>";
+                }
+                ?>
+
+                <?php if ($apercu) { ?>
+                    <div class="horizontal-placeholder"></div>
+
+                    <p class="mp-0">Fichier : <?= htmlspecialchars($apercu["filename"]) ?></p>
+                    <p class="mp-0">Entrées lues : <?= count($liste_entrees) ?></p>
+                    <p class="mp-0 msg-ok">OK : <?= $nb_par_statut["ok"] ?></p>
+                    <p class="mp-0 lvl-warning">À vérifier : <?= $nb_par_statut["warning"] ?></p>
+                    <p class="mp-0 msg-error">Erreurs (exclues) : <?= $nb_par_statut["error"] ?></p>
+                <?php } ?>
+            </nav>
+
             <div class="vertical-placeholder"></div>
 
             <section id="display" class="flex-main-column">
-                <?php if ($preview === null) { ?>
-                    <!-- ÉTAPE 1 : choix du fichier -->
+                <?php if (!$apercu) { ?>
+                    <!-- Étape 1 : choix du fichier -->
                     <article class="bg-color-lg flex-main-column sub-display">
-                        <h2 class="txt-center margin-0">Étape 1 : choisir un fichier .bib</h2>
-        
+                        <h2 class="txt-center">Étape 1 : choisir un fichier .bib</h2>
+
                         <p class="txt-center">
                             Sélectionnez un fichier BibTeX (5 Mo maximum). Il sera d'abord analysé : vous verrez le contenu
                             et les anomalies éventuelles avant de valider.
                         </p>
-        
-                        <form method="post" action="import_publication.php" enctype="multipart/form-data">
-                            <input type="hidden" name="csrf" value="<?= h($csrf) ?>">
-                            <input type="hidden" name="action" value="preview">
-                            
-                            <div class="flex-main-row">
-                                <label>
-                                    Fichier .bib
-                                    <input type="file" name="bib_file" accept=".bib" required>
-                                </label>
+
+                        <form class="width-full" action="import_publication.php" method="post" enctype="multipart/form-data">
+                            <input type="hidden" name="csrf" value="<?= $csrf ?>">
+
+                            <div class="flex-main-column form-fields">
+                                <div>
+                                    <label>
+                                        Fichier .bib :
+                                        <input type="file" name="bib_file" accept=".bib" required>
+                                    </label>
+                                </div>
                             </div>
-                            
+
                             <div class="horizontal-placeholder"></div>
-                            
-                            <div class="flex-main-row">
-                                <button type="submit">Prévisualiser</button>
+
+                            <div class="d-flex">
+                                <div class="vertical-placeholder"></div>
+
+                                <button class="link-2" type="submit" name="previsualiser">Prévisualiser</button>
+
+                                <div class="vertical-placeholder"></div>
                             </div>
                         </form>
-        
+
                         <div class="horizontal-placeholder"></div>
                     </article>
                 <?php } else { ?>
-                    <!-- ÉTAPE 2 : rapport d'anomalies -->
-                    <?php if ($preview["warnings"]) { ?>
+                    <!-- Étapes 2 et 3 : rapport d'anomalies et validation -->
                     <article class="bg-color-lg flex-main-column sub-display">
-                        <h2 class="txt-center margin-0">Anomalies dans le fichier</h2>
-                        
-                        <ul class="issues">
-                            <?php foreach ($preview["warnings"] as $w) echo "<li class='lvl-warning'>" . h($w) . "</li>"; ?>
-                        </ul>
-                        
-                        <div class="horizontal-placeholder"></div>
-                    </article>
-                <?php } ?>
+                        <?php if (count($apercu["warnings"]) > 0) { ?>
+                            <h2 class="txt-center">Anomalies dans le fichier</h2>
 
-                    <article class="bg-color-lg flex-main-column sub-display">
-                        <h2 class="txt-center margin-0">Étapes 2 et 3 : prévisualisation, anomalies et validation</h2>
-        
+                            <ul class="issues">
+                                <?php foreach ($apercu["warnings"] as $anomalie) { ?>
+                                    <li class="lvl-warning"><?= htmlspecialchars($anomalie) ?></li>
+                                <?php } ?>
+                            </ul>
+                        <?php } ?>
+
+                        <h2 class="txt-center">Étapes 2 et 3 : prévisualisation, anomalies et validation</h2>
+
                         <p class="txt-center">
                             Les entrées en <b>erreur</b> sont exclues de l'import. Les entrées <b>à vérifier</b> sont importables
                             et cochées par défaut ; décochez celles que vous ne voulez pas importer.
+                            Les <b>co-auteurs</b> cochés seront rattachés automatiquement à la publication.
                         </p>
-        
-                        <form method="post" action="import_publication.php">
-                            <input type="hidden" name="csrf" value="<?= h($csrf) ?>">
-                            <input type="hidden" name="action" value="confirm">
-        
+
+                        <form class="width-full" action="import_publication.php" method="post">
+                            <input type="hidden" name="csrf" value="<?= $csrf ?>">
+
                             <div class="table-wrap">
                                 <table class="import">
                                     <thead>
@@ -297,80 +307,89 @@ $levelLabel = ["error" => "Erreur", "warning" => "Avertissement", "info" => "Inf
                                             <th class="bg-color-mg">Titre</th>
                                             <th class="bg-color-mg">Année</th>
                                             <th class="bg-color-mg">Auteurs</th>
+                                            <th class="bg-color-mg">Co-auteurs du laboratoire</th>
                                             <th class="bg-color-mg">DOI</th>
                                             <th class="bg-color-mg">Anomalies</th>
                                         </tr>
                                     </thead>
+
                                     <tbody>
-                                        <?php foreach ($entries as $idx => $e) { $f = $e["fields"]; ?>
-                                            <tr class="row-<?= h($e["status"]) ?>">
+                                        <?php foreach ($liste_entrees as $index => $entree) {
+                                            $titre   = $entree["fields"]["title"]  ?? "";
+                                            $annee   = $entree["fields"]["year"]   ?? "";
+                                            $auteurs = $entree["fields"]["author"] ?? "";
+                                            $doi     = $entree["fields"]["doi"]    ?? ""; ?>
+                                            <tr class="row-<?= $entree["status"] ?>">
                                                 <td class="bg-color-wh">
-                                                    <input type="checkbox" class="row-check" name="selected[]" value="<?= (int)$idx ?>"
-                                                            <?= $e["status"] === "error" ? "disabled" : "checked" ?>>
+                                                    <input type="checkbox" class="row-check" name="selected[]" value="<?= $index ?>"
+                                                        <?= $entree["status"] == "error" ? "disabled" : "checked" ?>>
                                                 </td>
-                                                <td class="bg-color-wh"><?= (int)$e["ligne"] ?></td>
-                                                <td class="bg-color-wh"><span class="badge badge-<?= h($e["status"]) ?>"><?= h($statusLabel[$e["status"]]) ?></span></td>
-                                                <td class="bg-color-wh"><?= h($e["type"]) ?></td>
-                                                <td class="bg-color-wh"><?= h($e["cle"]) ?></td>
-                                                <td class="bg-color-wh" title="<?= h($f["title"] ?? "") ?>"><?= h(shorten($f["title"] ?? "", 90)) ?></td>
-                                                <td class="bg-color-wh"><?= h($f["year"] ?? "") ?></td>
-                                                <td class="bg-color-wh" title="<?= h($f["author"] ?? "") ?>"><?= h(shorten($f["author"] ?? "", 60)) ?></td>
-                                                <td class="bg-color-wh"><?= h(shorten($f["doi"] ?? "", 40)) ?></td>
+                                                <td class="bg-color-wh"><?= $entree["ligne"] ?></td>
+                                                <td class="bg-color-wh"><span class="badge badge-<?= $entree["status"] ?>"><?= $nom_statut[$entree["status"]] ?></span></td>
+                                                <td class="bg-color-wh"><?= htmlspecialchars($entree["type"]) ?></td>
+                                                <td class="bg-color-wh"><?= htmlspecialchars($entree["cle"]) ?></td>
+                                                <td class="bg-color-wh" title="<?= htmlspecialchars($titre) ?>"><?= htmlspecialchars(shorten($titre, 90)) ?></td>
+                                                <td class="bg-color-wh"><?= htmlspecialchars($annee) ?></td>
+                                                <td class="bg-color-wh" title="<?= htmlspecialchars($auteurs) ?>"><?= htmlspecialchars(shorten($auteurs, 60)) ?></td>
                                                 <td class="bg-color-wh">
-                                                    <?php if ($e["issues"]) { ?>
-                                                        <ul class="issues">
-                                                            <?php foreach ($e["issues"] as [$level, $msg]) {
-                                                                echo "<li class='lvl-" . h($level) . "'>" . h($levelLabel[$level]) . " : " . h($msg) . "</li>";
-                                                            } ?>
-                                                        </ul>
-                                                    <?php } else { echo "—"; } ?>
+                                                    <?php if ($entree["status"] == "error" || count($entree["coauteurs"]) == 0) {
+                                                        echo "—";
+                                                    } else {
+                                                        foreach ($entree["coauteurs"] as $coauteur) { ?>
+                                                            <label>
+                                                                <input type="checkbox" name="coauteurs[<?= $index ?>][]" value="<?= htmlspecialchars($coauteur["utilisateur"]) ?>"
+                                                                    <?= $coauteur["precision"] == "complet" ? "checked" : "" ?>>
+                                                                <?= htmlspecialchars($coauteur["prenom"] . " " . $coauteur["nom"]) ?>
+                                                            </label><br>
+                                                        <?php }
+                                                    } ?>
+                                                </td>
+                                                <td class="bg-color-wh"><?= htmlspecialchars(shorten($doi, 40)) ?></td>
+                                                <td class="bg-color-wh">
+                                                    <ul class="issues">
+                                                        <?php foreach ($entree["issues"] as [$niveau, $message]) { ?>
+                                                            <li class="lvl-<?= $niveau ?>"><?= $nom_niveau[$niveau] ?> : <?= htmlspecialchars($message) ?></li>
+                                                        <?php } ?>
+                                                    </ul>
                                                 </td>
                                             </tr>
                                         <?php } ?>
                                     </tbody>
                                 </table>
                             </div>
-        
+
                             <div class="horizontal-placeholder"></div>
 
-                            <div class="flex-main-row">
-                                <button type="submit" id="confirm-btn" <?= $importable === 0 ? "disabled" : "" ?>>
-                                    Valider l'import
-                                </button>
+                            <div class="d-flex">
+                                <div class="vertical-placeholder"></div>
+
+                                <button class="link-2" type="submit" name="valider">Valider l'import</button>
 
                                 <div class="vertical-placeholder"></div>
-                                <!-- Rattaché au formulaire d'annulation du panneau latéral (id="cancel-form") -->
-                                <button type="submit" form="cancel-form" id="cancel-btn">
-                                    Annuler l'import
-                                </button>
+
+                                <button class="link-2" type="submit" name="abandonner">Abandonner</button>
+
+                                <div class="vertical-placeholder"></div>
                             </div>
-                            <?php if ($importable === 0) { ?>
-                                <p class="txt-center msg-error">Aucune entrée importable : annulez l'import, corrigez le fichier puis réimportez-le.</p>
-                            <?php } ?>
                         </form>
-        
+
                         <div class="horizontal-placeholder"></div>
                     </article>
-        
+
                     <script>
-                        // Case "tout cocher" + bouton désactivé si plus rien n'est coché
-                        // FIXME: wtf is going on here ?
-                        (function () {
-                            const all = document.getElementById("check-all");
-                            const rows = Array.from(document.querySelectorAll(".row-check:not(:disabled)"));
-                            const btn = document.getElementById("confirm-btn");
-                            function refresh() { if (btn) btn.disabled = !rows.some(c => c.checked); }
-                            all.addEventListener("change", () => { rows.forEach(c => c.checked = all.checked); refresh(); });
-                            rows.forEach(c => c.addEventListener("change", refresh));
-                            refresh();
-                        })();
+                        // La case de l'en-tête coche ou décoche toutes les entrées importables
+                        document.getElementById("check-all").addEventListener("change", function () {
+                            for (const box of document.querySelectorAll(".row-check:not(:disabled)")) {
+                                box.checked = this.checked;
+                            }
+                        });
                     </script>
                 <?php } ?>
             </section>
-        
+
             <div class="vertical-placeholder"></div>
         </section>
-        
+
         <?php include $_PHP . "utils/shortcut/footer.php"; ?>
     </body>
 </html>

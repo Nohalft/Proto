@@ -8,7 +8,8 @@
 -- =====================================================================
 
 TRUNCATE TABLE attribut, permission, roleutilisateur, matricedroit, catalogue, structure, fichepersonnel, type, categorie,
-    historique, rattachement, activite, activiteutilisateur, importpublication RESTART IDENTITY;
+    historique, rattachement, activite, activiteutilisateur, importpublication, lotimport,
+    publicationutilisateur RESTART IDENTITY;
 
 -- #####################################################################
 -- PARTIE A : DONNÉES DE RÉFÉRENCE

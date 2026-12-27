@@ -1,13 +1,51 @@
-<?php /** @var $bdd PDO */
+<?php
+/** @noinspection PhpIncludeInspection */
+// ==================================================================================
+//
+// ==================================================================================
+if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    http_response_code(403);
+    exit("Accès interdit");
+}
+// Relative path to the PHP file, used as a reference within the website pages.
+$_PHP = "../";
 
-use JetBrains\PhpStorm\NoReturn;
+
 session_start();
-$_SESSION["__auth__"] = "../";
-require_once __DIR__ . "/../auth/check.php";
+$_SESSION["__auth__"] = $_PHP;
+require_once $_PHP . "auth/check.php";
 
-require_once "../utils/bdd_connect.php";
-require_once "../utils/user_utils.php";
-require_once "../utils/update_utils.php";
+// If not connected redirect to the login page
+if (!isset($_SESSION["username"])) {
+    header("Location: " . $_PHP . "auth/login.php");
+    exit;
+}
+
+require_once $_PHP . "utils/bdd_connect.php";
+require_once $_PHP . "utils/user_utils.php";
+require_once $_PHP . "utils/update_utils.php";
+use JetBrains\PhpStorm\NoReturn;
+// ==================================================================================
+/**Variable declaration.
+ * <br>
+ * Main variables:
+ * @var $bdd PDO The database connection.
+ */
+
+// Basic page state
+$state_default = 0;     // Everything is fine
+$state_success = 1;     // It work GG
+$state_error   = -1;    // Skill issue
+$page_state    = $state_default;
+
+// Rough data used to define information used in the file.
+$username = $_SESSION["username"];
+
+// Placeholders
+$section = "";
+$viewing = "";
+$viewingGet = "";
+// ==================================================================================
 
 #[NoReturn]
 function getBack(string $viewing = ""):void
@@ -16,10 +54,8 @@ function getBack(string $viewing = ""):void
     header("Location: ./view.php" . ($viewing ? "?viewing=".$viewing : "") . ($hash ? "#".$hash : ""));
     exit;
 }
+// ==================================================================================
 
-$section = "";
-$viewing = "";
-$viewingGet = "";
 if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST") {
     if (isset($_POST["section"])) {
         $section = $_POST["section"];
@@ -39,7 +75,6 @@ if (!$section || !$viewing) {
     getBack($viewing);
 }
 
-$username = $_SESSION["username"];
 $notSelfProfile = $username != $viewing;
 
 //Handle Address Update
@@ -112,3 +147,4 @@ else if ($section === "state") {
 }
 
 getBack($viewing);
+// ==================================================================================

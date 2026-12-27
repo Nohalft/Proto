@@ -1,217 +1,123 @@
 <?php
-session_start();
-require "../utils/bdd_connect.php"; require "../utils/user_utils.php"; require "../utils/activity_utils.php";
-/** @var $bdd PDO */
-//Page state for loading
-$state_default = 0;
-$state_EmptyInputFormat = 1;//Aucun champ renseigné dans le formulaire
-$state_DupplicateIssue = 2;//Les nouvelles valeurs sont identiques aux anciennes
-$state_success = 3;//L'activité est modifiée et enregistrée dans la base de données
+// ==================================================================================
+// Page dedicated to the modification of the activities.
+// ==================================================================================
 
-$username = $_SESSION["username"];
-$pageState = $state_default;
+// Relative path to the PHP file, used as a reference within the website pages.
+$_PHP = "../";
 
-// Liste de toutes les activités d'un utilisateur.
-$liste_activite = getUserActivities($bdd, $username);
-
-$activite_selectionnee = null;
-
-if (isset($_POST["id_activite"])) {
-    $activite_selectionnee = getActivity($bdd, (int)trim($_POST["id_activite"]), $username);
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
 }
+$_SESSION["__auth__"] = $_PHP;
+require_once $_PHP . "auth/check.php";
+require_once $_PHP . "utils/user_utils.php";
+require_once $_PHP . "utils/activity_utils.php";
+// ==================================================================================
+/**Variable declaration.
+ * <br>
+ * Main variables:
+ * @var $bdd PDO The database connection.
+ */
 
-if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["modifier_activite"])) {
-    if ($activite_selectionnee) {
-        // Par défaut, chaque variable conserve sa valeur actuelle en base de données
-        $nom_update_activite    = $activite_selectionnee["nomactivite"];
-        $date_debut             = $activite_selectionnee["date_debut"];
-        $date_fin               = $activite_selectionnee["date_fin"];
-        $tauxencadrement        = $activite_selectionnee["tauxencadrement"];
-        $nomcodirecteur         = $activite_selectionnee["nomcodirecteur"];
-        $tauxcodirecteur        = $activite_selectionnee["tauxcodirecteur"];
-        $modefinancement        = $activite_selectionnee["modefinancement"];
-        $productionscientifique = $activite_selectionnee["productionscientifique"];
+// Basic page state
+$state_default = 0;     // Everything is fine
+$state_success = 1;     // It work GG
+$state_error   = -1;    // Skill issue
+$page_state = $state_default;
 
-        $au_moins_un_champ_saisi = false;
-        $ancienne_valeur = "Anciennes valeurs modifiées : ";
+// Advanced page state
+$state_EmptyInputFormat= -2;    // Nothing was sent by the form
+$state_DuplicateIssue  = -3;    // Nothing was changed in the form
 
-        // On ne met à jour et on ne trace que les champs renseignés dans le formulaire
-        if (isset($_POST["nom_update_activite"]) && trim($_POST["nom_update_activite"]) != "") {
-            $nom_update_activite = trim($_POST["nom_update_activite"]);
-            $au_moins_un_champ_saisi = true;
-            if ($nom_update_activite != $activite_selectionnee["nomactivite"]) {
-                $ancienne_valeur = $ancienne_valeur . "[Nom : " . $activite_selectionnee["nomactivite"] . "] ";
-            }
-        }
+// Rough data used to define information used in the file.
+$username  = $_SESSION["username"];
+$activities= getUserActivities($bdd, $username);    // List of all the user's activities.
+$modify    = false;
+$add       = false;
 
-        if (isset($_POST["date_debut"]) && trim($_POST["date_debut"]) != "") {
-            $date_debut = trim($_POST["date_debut"]);
-            $au_moins_un_champ_saisi = true;
-            if ($date_debut != $activite_selectionnee["date_debut"]) {
-                $ancienne_valeur = $ancienne_valeur . "[Début : " . ($activite_selectionnee["date_debut"] ?? "vide") . "] ";
-            }
-        }
+// Placeholders
+$activity  = null;
 
-        if (isset($_POST["date_fin"]) && trim($_POST["date_fin"]) != "") {
-            $date_fin = trim($_POST["date_fin"]);
-            $au_moins_un_champ_saisi = true;
-            if ($date_fin != $activite_selectionnee["date_fin"]) {
-                $ancienne_valeur = $ancienne_valeur . "[Fin : " . ($activite_selectionnee["date_fin"] ?? "vide") . "] ";
-            }
-        }
-
-        if (isset($_POST["tauxencadrement"]) && trim($_POST["tauxencadrement"]) != "") {
-            $tauxencadrement = trim($_POST["tauxencadrement"]);
-            $au_moins_un_champ_saisi = true;
-            if ($tauxencadrement != $activite_selectionnee["tauxencadrement"]) {
-                $ancienne_valeur = $ancienne_valeur . "[Taux encadrement : " . ($activite_selectionnee["tauxencadrement"] ?? "vide") . "%] ";
-            }
-        }
-
-        if (isset($_POST["nomcodirecteur"]) && trim($_POST["nomcodirecteur"]) != "") {
-            $nomcodirecteur = trim($_POST["nomcodirecteur"]);
-            $au_moins_un_champ_saisi = true;
-            if ($nomcodirecteur != $activite_selectionnee["nomcodirecteur"]) {
-                $ancienne_valeur = $ancienne_valeur . "[Co-directeur : " . ($activite_selectionnee["nomcodirecteur"] ?? "vide") . "] ";
-            }
-        }
-
-        if (isset($_POST["tauxcodirecteur"]) && trim($_POST["tauxcodirecteur"]) != "") {
-            $tauxcodirecteur = trim($_POST["tauxcodirecteur"]);
-            $au_moins_un_champ_saisi = true;
-            if ($tauxcodirecteur != $activite_selectionnee["tauxcodirecteur"]) {
-                $ancienne_valeur = $ancienne_valeur . "[Taux co-directeur : " . ($activite_selectionnee["tauxcodirecteur"] ?? "vide") . "%] ";
-            }
-        }
-
-        if (isset($_POST["modefinancement"]) && trim($_POST["modefinancement"]) != "") {
-            $modefinancement = trim($_POST["modefinancement"]);
-            $au_moins_un_champ_saisi = true;
-            if ($modefinancement != $activite_selectionnee["modefinancement"]) {
-                $ancienne_valeur = $ancienne_valeur . "[Financement/Organisme : " . ($activite_selectionnee["modefinancement"] ?? "vide") . "] ";
-            }
-        }
-
-        if (isset($_POST["productionscientifique"]) && trim($_POST["productionscientifique"]) != "") {
-            $productionscientifique = trim($_POST["productionscientifique"]);
-            $au_moins_un_champ_saisi = true;
-            if ($productionscientifique != $activite_selectionnee["productionscientifique"]) {
-                $ancienne_valeur = $ancienne_valeur . "[Détails : " . ($activite_selectionnee["productionscientifique"] ?? "vide") . "] ";
-            }
-        }
-
-        if (!$au_moins_un_champ_saisi) {
-            $pageState = $state_EmptyInputFormat;
-        }
-        elseif (
-                $nom_update_activite == $activite_selectionnee["nomactivite"] &&
-                $date_debut == $activite_selectionnee["date_debut"] &&
-                $date_fin == $activite_selectionnee["date_fin"] &&
-                $tauxencadrement == $activite_selectionnee["tauxencadrement"] &&
-                $nomcodirecteur == $activite_selectionnee["nomcodirecteur"] &&
-                $tauxcodirecteur == $activite_selectionnee["tauxcodirecteur"] &&
-                $modefinancement == $activite_selectionnee["modefinancement"] &&
-                $productionscientifique == $activite_selectionnee["productionscientifique"]
-        ) {
-            $pageState = $state_DupplicateIssue;
-        }
-        else {
-            // Mise a jour de l'activité
-            updateActivity($bdd, (int)$activite_selectionnee["idactivite"], $nom_update_activite, $date_debut, $date_fin,
-                    $tauxencadrement === null ? null : (int)$tauxencadrement, $nomcodirecteur,
-                    $tauxcodirecteur === null ? null : (int)$tauxcodirecteur, $modefinancement, $productionscientifique);
-
-            // Actualisation de l’activité sélectionnée.
-            $activite_selectionnee = getActivity($bdd, (int)$activite_selectionnee["idactivite"]);
-
-            // Actualisation de la liste de toutes les activités d'un utilisateur.
-            $liste_activite = getUserActivities($bdd, $username);
-
-            $pageState = $state_success;
-        }
-    }
-}
+// ==================================================================================
+// Load the file in charge of the logic of this page
+include "model/tech_modify_act.php";
+// ==================================================================================
 ?>
 <!DOCTYPE html>
 <html lang="fr">
     <head>
-        <title>Modifier une activité</title>
-        <meta charset="UTF-8">
-        <link rel="stylesheet" type="text/css" href="../../css/main_style/main.css">
-        <link rel="stylesheet" type="text/css" href="../../css/main_style/class.css">
-        <link rel="stylesheet" type="text/css" href="../../css/main_style/id.css">
+        <title>Modifier d'activité</title>
+        <?php include $_PHP . "utils/shortcut/meta.php"; ?>
     </head>
 
-    <body class="bg-color-wh d-flex flex-1 flex-column">
-    <?php include "../utils/main_header.html"; ?>
+    <body class="flex-main-column">
+        <?php include $_PHP . "utils/shortcut/header.php"; ?>
 
-    <h1 class="txt-center">Modifier une activité</h1>
+        <h1 class="txt-center"><?php
+         if ($modify) {
+             echo "Modifier une activité";
+         } elseif ($add) {
+             echo "Ajouter un participant";
+         } else {
+             echo "Erreur";
+         }?></h1>
 
-    <section id="main" class="bg-color-wh d-flex flex-1 flex-center flex-row">
-        <div class="horizontal-placeholder"></div>
-        <div class="vertical-placeholder"></div>
+        <section id="main" class="flex-main-row">
+            <div class="vertical-placeholder"></div>
 
-        <nav id="side-menu" class="bg-color-lg d-flex flex-left flex-column">
-            <h2 class="txt-center">Navigation</h2>
+            <nav id="side-menu" class="d-flex flex-left flex-column">
+                <h2 class="txt-center">Navigation</h2>
 
-            <a class='link-1 txt-color-bk' href='research_activity.php'>Chercher une activité</a>
-            <a class='link-1 txt-color-bk' href='declare_activity.php'>Déclarer une activité</a>
+                <a class="link-1" href="<?= "research_activity.php?id_activite=" . $activity["idactivite"]?>">Aperçut de l'activité</a>
+                <a class="link-1" href="research_activity.php">Chercher une activité</a>
+                <a class="link-1" href="declare_activity.php">Déclarer une activité</a>
 
-            <h2 class="txt-center">Informations</h2>
+                <h2 class="txt-center">Informations</h2>
 
-            <?php
-            if ($pageState == $state_EmptyInputFormat) {
-                echo "<p>Champ invalide : renseignez au moins un champ à modifier.</p>";
-            }
-            elseif ($pageState == $state_DupplicateIssue) {
-                echo "<p>Aucune modification effectuée !</p>";
-            }
-            elseif ($pageState == $state_success) {
-                echo "<p>Activité modifiée !</p>";
-                if (isset($ancienne_valeur)) {
-                    echo "<p>" . htmlspecialchars($ancienne_valeur) . "</p>";
+                <?php
+                if ($page_state == $state_EmptyInputFormat) {
+                    echo "<p>Champ invalide : renseignez au moins un champ à modifier.</p>";
                 }
-            }
-            ?>
-        </nav>
+                elseif ($page_state == $state_DuplicateIssue) {
+                    echo "<p>Aucune modification effectuée !</p>";
+                }
+                elseif ($page_state == $state_success) {
+                    echo "<p>Activité modifiée !</p>";
+                    if (isset($oldValue)) {
+                        echo "<p>" . htmlspecialchars($oldValue) . "</p>";
+                    }
+                }
+                ?>
+            </nav>
 
-        <div class="vertical-placeholder"></div>
+            <div class="vertical-placeholder"></div>
 
-        <section class="bg-color-wh d-flex flex-center flex-column display">
-            <article class="bg-color-lg d-flex flex-center flex-column sub-display">
-                <h2 class="txt-center">Modification</h2>
+            <section id="display" class="flex-main-column">
+                <article class="bg-color-lg flex-main-column sub-display">
+                    <h2 class="txt-center"><?php
+                        if ($modify) {
+                            echo "Modification de l'activité";
+                        } elseif ($add) {
+                            echo "Ajout d'un participant";
+                        } else {
+                            echo "Erreur";
+                        }?></h2>
 
-                <form class="max-width" action="modify_activity.php" method="post">
-                    <div>
-                        <label>
-                            Activité :
-                            <select name="id_activite">
-                                <option value=""> -- Choisissez l'activité --</option>
-                                <?php foreach ($liste_activite as $activite) { ?>
-                                    <option value="<?= htmlspecialchars($activite['idactivite']) ?>" <?php if ($activite_selectionnee['idactivite'] == $activite['idactivite']) { echo "selected"; } ?>>
-                                        <?= htmlspecialchars($activite['nomactivite']) ?> (<?= htmlspecialchars($activite['nomtype']) ?>)
-                                    </option>
-                                <?php } ?>
-                            </select>
-                        </label>
-                    </div>
+                    <?php if ($modify) {
+                        include "./view/activity.php";
+                    }
+                    elseif ($add) {
+                        include "./view/addParticipation.php";
+                    } ?>
 
                     <div class="horizontal-placeholder"></div>
+                </article>
+            </section>
 
-                    <div>
-                        <button type="submit">Sélectionner</button>
-                    </div>
-                </form>
-
-                <?php include "./view/modify.php"; ?>
-
-                <div class="horizontal-placeholder"></div>
-            </article>
+            <div class="vertical-placeholder"></div>
         </section>
 
-        <div class="vertical-placeholder"></div>
-    </section>
-
-    <?php include "../utils/main_footer.html"; ?>
+        <?php include $_PHP . "utils/shortcut/footer.php"; ?>
     </body>
 </html>

@@ -19,21 +19,6 @@ function getUserRoles(PDO $bdd, string $userid):array
 }
 
 /**
- * Give the current Status' ID and name of a specified User.
- * @param PDO $bdd The connection to the database.
- * @param string $userid The User's ID.
- * @return array|null The Status ('idattribut', 'nom'), null if the User has no Status.
- */
-function getUserStatus(PDO $bdd, string $userid):?array
-{
-    $status = prepareAndExecute($bdd,"SELECT s.idattribut, s.nom FROM fichepersonnel fp
-                                         JOIN Attribut s ON fp.statut = s.idattribut AND s.typeattribut = fp.statuttype
-                                         WHERE utilisateur = ?",
-                                        [$userid])->fetch(PDO::FETCH_ASSOC);
-    return $status === false ? null : $status;
-}
-
-/**
  * Give the list of all the Roles' names of a specified User.
  * @param PDO $bdd The connection to the database.
  * @param string $userid The User's ID.
@@ -64,6 +49,21 @@ function getUserRolesId(PDO $bdd, string $userid):array
 }
 
 /**
+ * Give the current Status' ID and name of a specified User.
+ * @param PDO $bdd The connection to the database.
+ * @param string $userid The User's ID.
+ * @return array|null The Status ('idattribut', 'nom'), null if the User has no Status.
+ */
+function getUserStatus(PDO $bdd, string $userid):?array
+{
+    $status = prepareAndExecute($bdd,"SELECT s.idattribut, s.nom FROM fichepersonnel fp
+                                         JOIN Attribut s ON fp.statut = s.idattribut AND s.typeattribut = fp.statuttype
+                                         WHERE utilisateur = ?",
+                                        [$userid])->fetch(PDO::FETCH_ASSOC);
+    return $status === false ? null : $status;
+}
+
+/**
  * Give the current Status of a specified User.
  * @param PDO $bdd The connection to the database.
  * @param string $userid The User's ID.
@@ -87,6 +87,7 @@ function getUserStatusId(PDO $bdd, string $userid):string
     return $res ? $res['idattribut'] : "";
 }
 
+
 /**
  * Get the user's affiliations as [[""=>], [""=>]] (for a specific structure if specified as [""=>])
  * @param PDO $bdd The connection to the database.
@@ -96,19 +97,19 @@ function getUserStatusId(PDO $bdd, string $userid):string
  */
 function getUserAffiliations(PDO $bdd, string $userid, ?int $structure = null, bool $includeName = false): array
 {
-    $sql = "SELECT utilisateur, structure, estresponsable, date_fin FROM rattachement WHERE utilisateur = :uti";
+    $sql = "SELECT utilisateur, structure, estresponsable, date_fin, quotite FROM rattachement WHERE utilisateur = :uti";
     if ($includeName) {
-        $sql = "SELECT utilisateur, structure, estresponsable, r.date_fin as date_fin, s.nom as nom FROM rattachement r JOIN structure s ON s.idstructure = r.structure WHERE utilisateur = :uti";
+        $sql = "SELECT utilisateur, structure, estresponsable, r.date_fin as date_fin, quotite, s.nom as nom FROM rattachement r JOIN structure s ON s.idstructure = r.structure WHERE utilisateur = :uti";
     }
     if ($structure !== null) {
         $sql .= " AND structure = :stc";
-        return prepareAndExecute($bdd, $sql, ["uti" => $userid, "stc" => $structure])->fetchAll(PDO::FETCH_ASSOC);
+        return prepareAndExecute($bdd, $sql, ["uti" => $userid, "stc" => $structure])->fetch(PDO::FETCH_ASSOC);
     }
     return prepareAndExecute($bdd, $sql, ["uti" => $userid])->fetchAll(PDO::FETCH_ASSOC);
 }
 
 /**
- * Get the name's of all the user's affilations.
+ * Get the name's of all the user's affiliations.
  * @param PDO $bdd The connection to the database.
  * @param string $userid The User's ID.
  * @return array The user's affiliations names.
@@ -116,9 +117,8 @@ function getUserAffiliations(PDO $bdd, string $userid, ?int $structure = null, b
 function getUserAffiliationsName(PDO $bdd, string $userid): array
 {
     $rtn = array();
-    foreach (getUserAffiliations($bdd, $userid) as $affiliation) {
-        $rtn[] = prepareAndExecute($bdd, "SELECT nom FROM structure WHERE idstructure = ?",
-                                    [$affiliation['structure']])->fetch()['nom'];
+    foreach (getUserAffiliations($bdd, $userid, null, true) as $affiliation) {
+        $rtn[] = $affiliation["nom"];
     }
     return $rtn;
 }
@@ -164,14 +164,16 @@ function hasPermission(PDO $bdd, string $username, int $permission):bool
 }
 
 /**
- * Get the specified User's Quotité.
+ * Get the specified User's Quotité and if specified from a specific Structure.
  * @param PDO $bdd The connection to the database.
  * @param string $username The User's ID.
+ * @param int|null $structure The structure ID.
  * @return int The current Quotité of the specified User.
  */
 function getUserQuota(PDO $bdd, string $username):int
 {
-    return (int) prepareAndExecute($bdd,"SELECT quotite FROM fichepersonnel WHERE utilisateur = :user",
+    return (int) prepareAndExecute($bdd,
+        "SELECT quotite FROM fichepersonnel WHERE utilisateur = :user",
         ["user"=>$username])->fetchColumn();
 }
 

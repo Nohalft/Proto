@@ -1,4 +1,9 @@
 <?php
+if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    http_response_code(403);
+    exit("Accès interdit");
+}
+
 session_start();
 $_SESSION["__auth__"] = "../";
 require_once __DIR__ . "/../auth/check.php";

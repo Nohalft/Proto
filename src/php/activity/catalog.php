@@ -1,212 +1,146 @@
 <?php
-require "../utils/bdd_connect.php"; require "../utils/activity_utils.php";
-/** @var $bdd PDO */
+// ==================================================================================
+// Page displaying all types ordered by categories.
+// ==================================================================================
 
-//Page state for loading
-$state_default = 0; $state_EmptyInputFormat = 1; $state_duplicateIssue = 2; $state_success = 3;
+// Relative path to the PHP file, used as a reference within the website pages.
+$_PHP = "../";
 
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+$_SESSION["__auth__"] = $_PHP;
+require_once $_PHP . "auth/check.php";
+require_once $_PHP . "utils/activity_utils.php";
+// ==================================================================================
+/**Variable declaration.
+ * <br>
+ * Main variables:
+ * @var $bdd PDO The database connection.
+ */
+
+// Basic page state
+$state_default = 0;     // Everything is fine
+$state_success = 1;     // It work GG
+$state_error   = -1;    // Skill issue
 $page_state = $state_default;
 
-$val_updt = null;
-// Liste des noms de type.
-$typesExistants = getTypeNames($bdd);
+// Advanced page state
+$state_EmptyInputFormat= -2;    // One of the field wasn't filled properly
+$state_duplicateIssue  = -3;    // A type or category with the same name already exist
+$state_unchangedIssue  = -4;    // Nothing was changed while updating
 
-if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST") {
-        if (isset($_POST["val_updt"])) {
-            $val_updt = $_POST["val_updt"];
-        }
+// Rough data used to define information used in the file.
+$visible  = false;
 
-        // Traitement de l'ajout d'une catégorie
-        if (isset($_POST["categorie"])) {
-            $categorie = trim($_POST["categorie"]);
-            if ($categorie == "") {
-                $page_state = $state_EmptyInputFormat;
-            } else {
-                // Cherche une catégorie par son nom.
-                if (getCategoryByName($bdd, $categorie) !== null) {
-                    $page_state = $state_duplicateIssue;
-                } else {
-                    // Ajoute une nouvelle catégorie.
-                    addCategory($bdd, $categorie);
-                    $page_state = $state_success;
-                }
-            }
-        }
+// Placeholders for visual modification
+// depending on the choice between type and category
+$adding = $_GET["adding"] ?? null;
+$updating = $_GET["updating"] ?? null;
 
-        // Traitement de l'ajout d'un type d'activité
-        if (isset($_POST["nom_type"]) && isset($_POST["cat_choose"])) {
-            $nomType = trim($_POST["nom_type"]);
-            $cat_choose = trim($_POST["cat_choose"]);
-            if ($nomType == "") {
-                $page_state = $state_EmptyInputFormat;
-            } else {
-                // Cherche un type par son nom et la catégorie choisie.
-                $idCategorie = getCategoryByName($bdd, $cat_choose);
-                if ($idCategorie === null) {
-                    $page_state = $state_EmptyInputFormat;
-                } elseif (getTypeByName($bdd, $nomType) !== null) {
-                    $page_state = $state_duplicateIssue;
-                } else {
-                    // Ajoute un nouveau type et son entrée dans le catalogue (tout ou rien).
-                    $bdd->beginTransaction();
-                    try {
-                        $idType = addType($bdd, $nomType);
-                        addCatalogueEntry($bdd, $idCategorie, $idType);
-                        $bdd->commit();
-                        $page_state = $state_success;
-                    } catch (PDOException $e) {
-                        $bdd->rollBack();
-                        throw $e;
-                    }
-                }
-            }
-        }
+if (hasPermission($bdd, $_SESSION["username"], 301)) {
+    $visible = true;
 }
 
-// Liste des catégories (id et nom), chargée après un éventuel ajout pour que l'affichage soit à jour.
-$list_categories = getActivityCategory($bdd);
+// ==================================================================================
+// Load the file in charge of the logic of this page
+include "./model/tech_catty.php"
+// ==================================================================================
 ?>
+
 <!DOCTYPE html>
 <html lang="fr">
-<head>
-    <title>Catologue</title>
-    <meta charset="UTF-8">
-    <link rel="stylesheet" type="text/css" href="../../css/main_style/main.css">
-    <link rel="stylesheet" type="text/css" href="../../css/main_style/class.css">
-    <link rel="stylesheet" type="text/css" href="../../css/main_style/id.css">
-</head>
+    <head>
+        <title>Catalogue</title>
+        <?php include $_PHP . "utils/shortcut/meta.php"; ?>
+    </head>
 
-<body class="bg-color-wh d-flex flex-1 flex-column">
-<?php include "../utils/main_header.html"; ?>
+    <body class="flex-main-column">
+        <?php include $_PHP . "utils/shortcut/header.php"; ?>
 
-<h1 class="txt-center">Panel administrateur</h1>
+        <?php if (!$adding && !$updating) { ?>
+            <h1 class="txt-center">Catalogue</h1>
+        <?php } elseif ($adding) { ?>
+            <h1 class="txt-center">Ajouter</h1>
+        <?php } else { ?>
+            <h1 class="txt-center">Modifier</h1>
+        <?php } ?>
 
-<section id="main" class="bg-color-wh d-flex flex-1 flex-center flex-row">
-    <div class="horizontal-placeholder"></div>
-    <div class="vertical-placeholder"></div>
+        <section id="main" class="flex-main-row">
+            <div class="vertical-placeholder"></div>
 
-    <div id="side-menu" class="bg-color-lg d-flex flex-left flex-column">
-        <h2 class="txt-center">Ajouter une catégorie / un type d'activité</h2>
+            <section id="side-menu" class="d-flex flex-left flex-column">
+                <?php if ($visible) { ?>
+                    <h2 class="txt-center">Navigation</h2>
 
-        <?php if ($val_updt === null): ?>
-            <form class="max-width" action="catalog.php" method="post">
-                <div class="d-flex flex-center flex-column form-fields">
-                    <div>
-                        <label>
-                            Que voulez vous ajouter?
-                            <select name="val_updt">
-                                <option value="cat">Catégorie</option>
-                                <option value="type">Type d'activité</option>
-                            </select>
-                        </label>
-                    </div>
-                </div>
+                    <?php if ($adding || $updating) { ?>
+                        <a class="link-1" href="catalog.php">Catalogue</a>
+                    <?php } ?>
 
-                <div class="horizontal-placeholder"></div>
+                    <?php if (!($adding == "category")) { ?>
+                        <a class="link-1" href="catalog.php?adding=category">Ajouter une catégorie</a>
+                    <?php } ?>
 
-                <div>
-                    <button type="submit">Valider</button>
-                </div>
-            </form>
+                    <?php if (!($updating == "category")) { ?>
+                        <a class="link-1" href="catalog.php?updating=category">Modifier une catégorie</a>
+                    <?php } ?>
 
-        <?php elseif ($val_updt === "cat"): ?>
-            <!-- Formulaire Catégorie -->
-            <form class="max-width" action="catalog.php" method="post">
-                <div class="d-flex flex-center flex-column form-fields">
-                    <input type="hidden" name="val_updt" value="cat">
-                    <input type="hidden" name="action_type" value="categorie">
+                    <?php if (!($adding == "type")) { ?>
+                        <a class="link-1" href="catalog.php?adding=type">Ajouter un type</a>
+                    <?php } ?>
 
-                    <div>
-                        <label>
-                            Nouvelle catégorie :
-                            <input type="text" name="categorie" required>
-                        </label>
-                    </div>
-                </div>
+                    <?php if (!($updating == "type")) { ?>
+                        <a class="link-1" href="catalog.php?updating=type">Modifier un type</a>
+                    <?php } ?>
 
-                <div class="horizontal-placeholder"></div>
+                    <h2 class="txt-center">Information</h2>
 
-                <div>
-                    <button type="submit">Ajouter la catégorie</button>
-                </div>
-            </form>
-
-        <?php elseif ($val_updt === "type"): ?>
-            <!-- Formulaire Type d'activité -->
-            <form class="max-width" action="catalog.php" method="post">
-                <div class="d-flex flex-center flex-column form-fields">
-                    <input type="hidden" name="val_updt" value="type">
-                    <input type="hidden" name="action_type" value="type">
-
-                    <div>
-                        <label>
-                            Choisissez la catégorie
-                            <select name="cat_choose">
-                                <?php foreach ($list_categories as $cat) { ?>
-                                    <option value="<?= htmlspecialchars($cat['nom']) ?>">
-                                        <?= htmlspecialchars($cat['nom']) ?>
-                                    </option>
-                                <?php } ?>
-                            </select>
-                        </label>
-                    </div>
-
-                    <div>
-                        <label>
-                            Nom du type :
-                            <input type="text" name="nom_type" required>
-                        </label>
-                    </div>
-                </div>
-
-                <div class="horizontal-placeholder"></div>
-
-                <div>
-                    <button type="submit">Ajouter le type</button>
-                </div>
-            </form>
-        <?php endif; ?>
-
-        <?php
-        if ($page_state == $state_EmptyInputFormat) {
-            echo "<p>Saisissez un nom de catégorie ou un type d'activité.</p>";
-        }
-        elseif ($page_state == $state_duplicateIssue) {
-            echo "<p>Impossible d'ajouter : cette entrée existe déjà dans le catalogue.</p>";
-        }
-        elseif ($page_state == $state_success) {
-            echo "<p>L'élément a bien été ajouté au catalogue.</p>";
-        }
-        ?>
-    </div>
-
-    <div class="vertical-placeholder"></div>
-
-    <section class="bg-color-wh d-flex flex-center flex-column flex-1 display">
-        <article class="bg-color-lg d-flex flex-center flex-column sub-display">
-            <h2 class="txt-center">Catalogue actuel</h2>
-
-            <ol>
-                <?php foreach ($list_categories as $cat) {
-                    // Cherche tous les types associés à une catégorie.
-                    $list_types = getTypeNamesByCategorie($bdd, $cat['idcategorie']);?>
-                    <li><?= htmlspecialchars($cat["nom"]) ?>
-                        <ul>
-                            <?php foreach ($list_types as $type) {?>
-                                <li><?= htmlspecialchars($type)?></li>
-                            <?php } ?>
-                        </ul>
-                    </li>
+                    <?php
+                    if ($page_state == $state_EmptyInputFormat) {
+                        echo "<p>Saisissez un nom de catégorie ou un type d'activité.</p>";
+                    }
+                    elseif ($page_state == $state_unchangedIssue) {
+                        echo "<p>Impossible de modifier : cette entrée n'a pas étaie modifiée.</p>";
+                    }
+                    elseif ($adding && $page_state == $state_duplicateIssue) {
+                        echo "<p>Impossible d'ajouter : cette entrée existe déjà dans le catalogue.</p>";
+                    }
+                    elseif ($updating && $page_state == $state_duplicateIssue) {
+                        echo "<p>Impossible de modifier : cette entrée existe déjà dans le catalogue.</p>";
+                    }
+                    elseif ($adding && $page_state == $state_success) {
+                        echo "<p>L'élément a bien été ajouté au catalogue.</p>";
+                    }
+                    elseif ($updating && $page_state == $state_success) {
+                        echo "<p>L'élément a bien été modifié au catalogue.</p>";
+                    }
+                    elseif ($page_state == $state_error) {
+                        echo "<p>Une erreur inattendu est survenue.</p>";
+                    }
+                    ?>
                 <?php } ?>
-            </ol>
+            </section>
 
-            <div class="horizontal-placeholder"></div>
-        </article>
-    </section>
+            <div class="vertical-placeholder"></div>
 
-    <div class="vertical-placeholder"></div>
-</section>
+            <section id="display" class="flex-main-column">
+                <article class="bg-color-lg flex-main-column sub-display">
+                    <?php
+                    if (!$adding && !$updating)     { include "./view/catalog/catalog.php"; }
+                    elseif ($adding == "category")  { include "./view/catalog/create_category.php"; }
+                    elseif ($adding == "type")      { include "./view/catalog/create_type.php"; }
+                    elseif ($updating == "category"){ include "./view/catalog/modify_category.php"; }
+                    elseif ($updating == "type")    { include "./view/catalog/modify_type.php"; }
+                    else {echo "Erreur lors de l'affichage.";}
+                    ?>
 
-<?php include "../utils/main_footer.html"; ?>
-</body>
+                    <div class="horizontal-placeholder"></div>
+                </article>
+            </section>
+
+            <div class="vertical-placeholder"></div>
+        </section>
+
+        <?php include $_PHP . "utils/shortcut/footer.php"; ?>
+    </body>
 </html>

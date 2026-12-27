@@ -1,6 +1,13 @@
 <?php
+// ==================================================================================
+// This is a template for regular a page file.
+// ==================================================================================
+
+// Relative path to the PHP file, used as a reference within the website pages.
+$_PHP = "../";
 require_once "./header.php";
 require_once "../utils/personal_profile_utils.php";
+// ==================================================================================
 /** @var $bdd PDO
  * @var $section string
  * @var $viewing string
@@ -9,77 +16,71 @@ require_once "../utils/personal_profile_utils.php";
  */
 
 //Permissions
-$notSelfProfile = $username != $viewing;
+$notSelfProfile= $username != $viewing;
 $canModifyRole = $notSelfProfile && hasPermission($bdd, $username, 202);
 $canModifyInfo = $notSelfProfile && hasPermission($bdd, $username, 201);
-$canModifyAny = $canModifyInfo || $canModifyRole;
-
-$canChangeState = $notSelfProfile && hasPermission($bdd, $username, 102);
+$canModifyAny  = $canModifyInfo || $canModifyRole;
+$canChangeState= $notSelfProfile && hasPermission($bdd, $username, 102);
 
 //Editability
 $editingIdentity = $canModifyInfo && $section == "identity";
 $editingContacts = $canModifyInfo && $section == "contacts";
-$editingAccess  = ($canModifyInfo || $canModifyRole) && $section == "access";
+$editingAccess   = ($canModifyInfo || $canModifyRole) && $section == "access";
 
-$disabledIdentity = $editingIdentity ? "" : "disabled";
-$disabledContacts = $editingContacts ? "" : "disabled";
-
-$disabledRoles = $editingAccess && $canModifyRole ? "" : "disabled";
-$disabledStatus = $editingAccess && $canModifyInfo ? "" : "disabled";
+$disabledIdentity= $editingIdentity ? "" : "disabled";
+$disabledContacts= $editingContacts ? "" : "disabled";
+$disabledRoles   = $editingAccess && $canModifyRole ? "" : "disabled";
+$disabledStatus  = $editingAccess && $canModifyInfo ? "" : "disabled";
 
 //Viewing User Data
-$listRoles  = getRoles($bdd);
-$listStatus = getStatus($bdd);
-
-$userRoles  = getUserRolesId($bdd, $viewing);
-$userStatus = getUserStatusId($bdd, $viewing);
-$quota = getUserQuota($bdd, $viewing);
+$listRoles = getRoles($bdd);
+$listStatus= getStatus($bdd);
+$userRoles = getUserRolesId($bdd, $viewing);
+$userStatus= getUserStatusId($bdd, $viewing);
+$quota     = getUserQuota($bdd, $viewing);
 $userStructures = getUserAffiliations($bdd, $viewing, includeName: true);
 
 
 // Le nom, prénom, la date de naissance et les information professional
 $personalProfile = getUserProfile($bdd, $viewing);
+// ==================================================================================
 ?>
-
 <!DOCTYPE html>
 <html lang="fr">
     <head>
         <title><?=$notSelfProfile ? "Fiche de " . $viewing : "Votre fiche personnel" ?></title>
-        <meta charset="UTF-8">
-        <link rel="stylesheet" type="text/css" href="../../css/main_style/main.css">
-        <link rel="stylesheet" type="text/css" href="../../css/main_style/class.css">
-        <link rel="stylesheet" type="text/css" href="../../css/main_style/id.css">
+        <?php include "../utils/shortcut/meta.php"; ?>
     </head>
 
-    <body class="bg-color-wh d-flex flex-1 flex-column">
-        <?php include "../utils/main_header.html"; ?>
+    <body class="flex-main-column">
+        <?php include "../utils/shortcut/header.php"; ?>
 
-        <div class="horizontal-placeholder"></div>
-        <div class="horizontal-placeholder"></div>
+        <h1 class="txt-center">Fiche personnel</h1>
 
-        <section id="main" class="bg-color-wh d-flex flex-1 flex-center flex-row">
-            <div class="horizontal-placeholder"></div>
+        <section id="main" class="flex-main-row">
             <div class="vertical-placeholder"></div>
 
             <?php include "./side_menu.php"; ?>
 
             <div class="vertical-placeholder"></div>
 
-            <section class="bg-color-wh d-flex flex-center flex-column flex-1 display">
-                <article class="bg-color-lg d-flex flex-center flex-column sub-display">
+            <section id="display" class="flex-main-column">
+                <article class="bg-color-lg flex-main-column sub-display">
                     <h2 class="txt-left">Identité</h2>
 
-                    <form class="max-width" method="post" action="<?=$editingIdentity?'update_section.php':'view.php'?>">
-                        <div class="d-flex flex-center flex-column form-fields">
+                    <form class="width-full" method="post" action="<?=$editingIdentity?'update_section.php':'view.php'?>">
+                        <div class="flex-main-column form-fields">
                             <input type="hidden" value="identity" name="section">
                             <input type="hidden" value="<?=$viewing?>" name="viewing">
-                            <div class="d-flex flex-center flex-row">
+
+                            <div class="flex-main-row">
                                 <label>
                                     Nom
                                     <input class="bg-color-wh" type="text" name="last_name" value="<?=htmlspecialchars($personalProfile["nom"]??'')?>" <?=$disabledIdentity?>>
                                 </label>
 
                                 <div class="vertical-placeholder"></div>
+
                                 <label>
                                     Prénom
                                     <input class="bg-color-wh" type="text" name="first_name" value="<?=htmlspecialchars($personalProfile["prenom"]??'')?>" <?=$disabledIdentity?>>
@@ -96,32 +97,37 @@ $personalProfile = getUserProfile($bdd, $viewing);
 
                         <div class="horizontal-placeholder"></div>
 
-                        <div class="d-flex flex-center flex-row">
-                            <?php if ($editingIdentity) {
-                                echo "<button type='submit'>Confirmer</button><div class='vertical-placeholder'></div><button type='submit' name='cancel' value='1'>Annuler</button>";
-                            }else if ($canModifyInfo) {
-                                echo "<button type='submit' name='editing' value='1'>Modifier</button>";
-                            } ?>
+                        <div class="flex-main-row">
+                            <?php if ($editingIdentity) { ?>
+                                <button type='submit'>Confirmer</button>
+
+                                <div class='vertical-placeholder'></div>
+
+                                <button type='submit' name='cancel' value='1'>Annuler</button>
+                            <?php }else if ($canModifyInfo) { ?>
+                                <button type='submit' name='editing' value='1'>Modifier</button>
+                            <?php  } ?>
                         </div>
 
                         <div class="horizontal-placeholder"></div>
                     </form>
                 </article>
-                <article class="bg-color-lg d-flex flex-center flex-column sub-display">
+
+                <article class="bg-color-lg flex-main-column sub-display">
                     <h2 class="txt-left">Contacts</h2>
 
-                    <form class="max-width" method="post" action="<?=$editingContacts?'update_section.php':'view.php'?>">
-                        <div class="d-flex flex-center flex-column form-fields">
+                    <form class="width-full" method="post" action="<?=$editingContacts?'update_section.php':'view.php'?>">
+                        <div class="flex-main-column form-fields">
                             <input type="hidden" value="contacts" name="section">
                             <input type="hidden" value="<?=$viewing?>" name="viewing">
 
-                            <div class="d-flex flex-center flex-row">
+                            <div class="flex-main-row">
                                 <label>
                                     Téléphone
                                     <input class="bg-color-wh" type="tel" name="tel" value="<?=htmlspecialchars($personalProfile["telephone"]??'')?>" <?=$disabledContacts?>>
                                 </label>
 
-                             <div class="vertical-placeholder"></div>
+                                <div class="vertical-placeholder"></div>
 
                                 <label>
                                     E-mail professionnel
@@ -132,29 +138,32 @@ $personalProfile = getUserProfile($bdd, $viewing);
 
                         <div class="horizontal-placeholder"></div>
 
-                        <div class="d-flex flex-center flex-row">
-                            <?php if ($editingContacts) {
-                                echo "<button type='submit'>Confirmer</button><div class='vertical-placeholder'></div><button type='submit' name='cancel' value='1'>Annuler</button>";
-                            }else if ($canModifyInfo) {
-                                echo "<button type='submit' name='editing' value='1'>Modifier</button>";
-                            } ?>
+                        <div class="flex-main-row">
+                            <?php if ($editingContacts) { ?>
+                                <button type='submit'>Confirmer</button>
+
+                                <div class='vertical-placeholder'></div>
+
+                                <button type='submit' name='cancel' value='1'>Annuler</button>
+                            <?php } else if ($canModifyInfo) { ?>
+                                <button type='submit' name='editing' value='1'>Modifier</button>
+                            <?php } ?>
                         </div>
                     </form>
 
                     <div class="horizontal-placeholder"></div>
                 </article>
 
-                <article class="bg-color-lg d-flex flex-center flex-column sub-display">
+                <article class="bg-color-lg flex-main-column sub-display">
                     <h2 class="txt-left">Accès</h2>
 
-
-                    <form class="max-width" id="access" method="post" action="<?=$editingAccess?'update_section.php':'view.php#access'?>">
-                        <div class="d-flex flex-center flex-column form-fields">
+                    <form class="width-full" id="access" method="post" action="<?=$editingAccess?'update_section.php':'view.php#access'?>">
+                        <div class="flex-main-column form-fields">
                             <input type="hidden" value="access" name="section">
                             <input type="hidden" value="<?=$viewing?>" name="viewing">
                             <input type="hidden" value="access" name="hash">
 
-                            <div class="d-flex flex-center flex-row">
+                            <div class="flex-main-row">
                                 <label>
                                     Rôles
                                     <select class="bg-color-wh" name="role[]" multiple <?=count($userRoles)<=1?$disabledRoles:""?> size='1'>
@@ -182,7 +191,7 @@ $personalProfile = getUserProfile($bdd, $viewing);
                                 </label>
                             </div>
 
-                            <div class="d-flex flex-center flex-row">
+                            <div class="flex-main-row">
                                 <label>
                                     Rattachements
                                     <select class="bg-color-wh" multiple <?=count($userStructures)<=1?"disabled":""?> size='1'>
@@ -205,23 +214,25 @@ $personalProfile = getUserProfile($bdd, $viewing);
 
                         <div class="horizontal-placeholder"></div>
 
-                        <div class="d-flex flex-center flex-row">
-                            <?php if ($editingAccess) {
-                                echo "<button type='submit'>Confirmer</button><div class='vertical-placeholder'></div><button type='submit' name='cancel' value='1'>Annuler</button>";
-                            }else if ($canModifyAny) {
-                                echo "<button type='submit' name='editing' value='1'>Modifier</button>";
-                            } ?>
+                        <div class="flex-main-row">
+                            <?php if ($editingAccess) { ?>
+                                <button type='submit'>Confirmer</button>
+                                <div class='vertical-placeholder'></div>
+                                <button type='submit' name='cancel' value='1'>Annuler</button>
+                            <?php } elseif ($canModifyAny) { ?>
+                                <button type='submit' name='editing' value='1'>Modifier</button>
+                            <?php } ?>
                         </div>
                     </form>
 
                     <div class="horizontal-placeholder"></div>
                 </article>
-                <?php if ($canChangeState) require "./admin_section.php"?>
+                <?php if ($canChangeState) require "./admin_section.php" ?>
             </section>
 
             <div class="vertical-placeholder"></div>
         </section>
 
-        <?php include "../utils/main_footer.html"; ?>
+        <?php include "../utils/shortcut/footer.php"; ?>
     </body>
 </html>

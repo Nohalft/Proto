@@ -76,6 +76,7 @@ class LogEntry
                 self::TYPE_STATUS => $this->fetchOne("SELECT a.nom FROM fichepersonnel f 
                     JOIN attribut a ON a.idattribut = f.statut AND a.typeattribut = 'statut' WHERE f.utilisateur = :user", ["user" => $this->targetUser]),
                 self::TYPE_QUOTA => $this->fetchOne("SELECT quotite::text FROM fichepersonnel WHERE utilisateur = :user", ["user" => $this->targetUser]),
+                self::TYPE_AFFILIATION => $this->fetchMultiple("SELECT date_fin, quotite, estresponsable FROM rattachement WHERE utilisateur = :user AND structure = :struct", ["user" => $this->targetUser, "struct" => $this->elementId]),
                 default => null
             };
 
@@ -120,6 +121,14 @@ class LogEntry
         $prepare->execute($params);
         $v = $prepare->fetchColumn();
         return $v === false ? null : (string)$v;
+    }
+
+    private function fetchMultiple(string $sql, array $params): ?string
+    {
+        $prepare = $this->bdd->prepare($sql);
+        $prepare->execute($params);
+        $str = implode(", ", $prepare->fetch(PDO::FETCH_NUM));
+        return "[" . $str . "]";
     }
 
     /**

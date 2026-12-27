@@ -1,74 +1,63 @@
 <?php
-/**
- * @var $bdd PDO
- * @var $username
- * @var $pageState
- * @var $_POST
+/** @noinspection PhpIncludeInspection */
+// ==================================================================================
+// Display for the complete form for activity declaration.
+// ==================================================================================
+if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    http_response_code(403);
+    exit("Accès interdit");
+}
+// ==================================================================================
+/**Variable declaration.
+ * <br>
+ * Main variables:
+ * @var $bdd PDO The database connection.
+ * @var $page_state integer The current state of the page.
+ * @var $_PHP String Relative path to the PHP file.
+ * <br><br>
+ * Other variables:
+ * @var $username string The user's id (its username).
+ * @var $_POST array The result of {@see declare_default.php}.
  */
 
-$state_default = 0;
-$state_error   = -1;
+// Basic page state
+$state_default = 0;     // Everything is fine
+$state_success = 1;     // It work GG
+$state_error   = -1;    // Skill issue
 
-// Liste des rôles de participation
-$participationRole = getParticipations($bdd);
+// Rough data used to define information used in the file
+$roles       = getParticipations($bdd);                 // List of all the participation's roles
+$typeName    = trim($_POST["activityType"] ?? "");// The type's name of the declared activity
+$groupName   = trim($_POST["groupName"] ?? "");   // The group's name of the user
+$activityName= trim($_POST["activityName"] ?? "");// The declared activity's name
 
-$typeName     = trim($_POST["activityType"] ?? "");
-$groupName    = trim($_POST["groupName"] ?? "");
-$activityName = trim($_POST["activityName"] ?? "");
-
+// Information related to the type and category of the activity
 $typeId       = getTypeByName($bdd, $typeName);
 $categoryId   = $typeId !== null ? getCategorieByType($bdd, $typeId) : null;
 $categorieName= getCategoryByID($bdd, $categoryId);
 $catalogueInfo= $categoryId !== null ? getCatalogueEntry($bdd, $categoryId, $typeId) : null;
 $idCatalogue  = (int)$catalogueInfo['idcatalogue'];
 
-$startText = "Date de début :";
-$hasEnd    = true;
-$endText   = "Date de fin :";
-$hasCoDirector  = false;
-$hasAdditionalInfo  = true;
-$additionalInfoText = "Information complémentaire :";
-$scientificProdText = "Productions scientifiques associées :";
-$additionalInfoPlaceholder = "Information complémentaire...";
-$scientificProdPlaceholder = "Productions scientifiques associées...";
+// Placeholders for visual modifications
+// depend on the type and category of the activity
+$startText= null;
+$hasEnd   = null;
+$endText  = null;
+$hasCoDirector      = null;
+$hasAdditionalInfo  = null;
+$additionalInfoText = null;
+$scientificProdText = null;
+$additionalInfoPhldr= null;
+$scientificProdPhldr= null;
 
-
-if ($categorieName === 'Encadrement doctoral' || str_contains($typeName, 'Thèse')) {
-    $endText            = "Date de soutenance :";
-    $hasCoDirector      = true;
-    $additionalInfoText = "Mode de financement :";
-    $additionalInfoPlaceholder = "ex. Contrat doctoral";
-}
-elseif ($categorieName === 'Contrats et financements' || $typeName === 'Projet de recherche') {
-    $additionalInfoText = "Source de financement :";
-    $scientificProdText = "Partenaires et objectifs du projet :";
-    $additionalInfoPlaceholder = "ex. ANR, Région Hauts-de-France";
-    $scientificProdPlaceholder = "Partenaires académiques/industriels, livrables...";
-}
-elseif ($categorieName === 'Publications') {
-    $startText          = "Date de publication :";
-    $hasEnd             = false;
-    $additionalInfoText = "Nom du journal / conférence / éditeur :";
-    $scientificProdText = "Références bibliographiques (DOI, volume, pages) :";
-    $additionalInfoPlaceholder = "ex. International Journal of Computer Science";
-    $scientificProdPlaceholder = "DOI, volume, pagination, résumé...";
-}
-elseif ($categorieName === 'Rayonnement' || $categorieName === 'Responsabilités') {
-    $endText            = "Date de fin (facultatif si mandat en cours) :";
-    $additionalInfoText = "Organisme / Université / Instance :";
-    $scientificProdText = "Description du mandat ou de la mission :";
-    $additionalInfoPlaceholder = "ex. CNU 27e section, Université invitante";
-    $scientificProdPlaceholder = "Précisions sur la mission, rôle particulier...";
-}
-else {
-    $hasAdditionalInfo  = false;
-    $scientificProdText = "Description / Informations complémentaires :";
-    $scientificProdPlaceholder = "Dépôt APP, lien GitHub, organisme de dépôt...";
-}
+// ==================================================================================
+// Load the fill in charge of the logic of this page
+include 'model/tech_activity.php'
+// ==================================================================================
 ?>
 <!--suppress HtmlUnknownTarget -->
-<form class="max-width" action="declare_activity.php" method="post">
-    <div class="d-flex flex-center flex-column form-fields">
+<form class="width-full" action="declare_activity.php" method="post">
+    <div class="flex-main-column form-fields">
         <div>
             <label>
                 Activité :
@@ -77,7 +66,7 @@ else {
             </label>
         </div>
 
-        <div class="d-flex flex-center flex-row">
+        <div class="flex-main-row">
             <label>
                 Type d'activité:
                 <input type="text" value="<?= htmlspecialchars($typeName) ?>" disabled>
@@ -98,16 +87,16 @@ else {
                 Votre rôle dans l'activité :
                 <select name="participationRole" required>
                     <option value="">-- Choisir un rôle --</option>
-                    <?php foreach ($participationRole as $role): ?>
+                    <?php foreach ($roles as $role) { ?>
                         <option value="<?= htmlspecialchars($role['idattribut']) ?>">
                             <?= htmlspecialchars($role['nom']) ?>
                         </option>
-                    <?php endforeach; ?>
+                    <?php } ?>
                 </select>
             </label>
         </div>
 
-        <div class="d-flex flex-center flex-row">
+        <div class="flex-main-row">
             <label><?= htmlspecialchars($startText) ?>
                 <input type="date" name="startDate" required>
             </label>
@@ -127,7 +116,7 @@ else {
                     <input type="text" name="coDirectorName" placeholder="ex. Paul Leroy">
                 </label>
 
-                <div class="d-flex flex-center flex-row max-width">
+                <div class="flex-main-row width-full">
                     <label>Taux d'encadrement (%) :
                         <input type="number" name="supervisionRatio" min="0" max="100" placeholder="ex. 50">
                     </label>
@@ -144,22 +133,26 @@ else {
         <?php if ($hasAdditionalInfo) { ?>
             <div>
                 <label><?= htmlspecialchars($additionalInfoText) ?>
-                    <input type="text" name="additionalInfo" placeholder="<?=htmlspecialchars($additionalInfoPlaceholder)?>">
+                    <input type="text" name="additionalInfo" placeholder="<?=htmlspecialchars($additionalInfoPhldr)?>">
                 </label>
             </div>
         <?php } ?>
 
         <div>
             <label><?= htmlspecialchars($scientificProdText) ?>
-                <textarea name="scientificProductions" rows="3" placeholder="<?=htmlspecialchars($scientificProdPlaceholder)?>"></textarea>
+                <textarea name="scientificProductions" rows="3" placeholder="<?=htmlspecialchars($scientificProdPhldr)?>"></textarea>
             </label>
         </div>
     </div>
 
     <div class="horizontal-placeholder"></div>
 
-    <div>
-        <button type="submit" name="declared_complet" value="1">Déclarer l'activité</button>
+    <div class="d-flex">
+        <div class="vertical-placeholder"></div>
+
+        <button class="link-2" type="submit" name="declared_complet" value="1">Déclarer l'activité</button>
+
+        <div class="vertical-placeholder"></div>
     </div>
 </form>
 

@@ -94,6 +94,18 @@ function addUserAffiliation(PDO $bdd, string $author, string $user, int $structu
     $log->push();
 }
 
+function updateUserAffiliation(PDO $bdd, string $author, string $user, int $structure, string $ending, int $quota, bool $owner): bool
+{
+    if ($quota < 0 || $quota > 100) return false;
+    $log = LogEntry::update($bdd, $structure, LogEntry::TYPE_AFFILIATION, $author, "[".$ending.", ".$quota.", ".$owner."]")->targetAndPrepare($user);
+
+    prepareAndExecute($bdd, "UPDATE rattachement SET date_fin = :ending, quotite = :quota, estresponsable = :owner WHERE utilisateur = :user AND structure = :struct",
+        ["ending"=>$ending, "quota"=>$quota, "owner"=>$owner, "user"=>$user, "struct"=>$structure]);
+
+    $log->push();
+    return true;
+}
+
 /**
  * Change the Quotité of the specified User.
  * @param PDO $bdd The connection to the database.

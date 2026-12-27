@@ -39,16 +39,21 @@ function getActiveStructures(PDO $bdd): array
  * Generate a new random password.
  * @param int $length The length of the new password.
  * @return string The new password.
- * @throws RandomException
  */
 function generatePassword(int $length = 12):string
 {
     $chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     $max = strlen($chars)-1;
-
     $password = '';
-    for ($i = 0; $i < $length; $i++) {
-        $password .= $chars[random_int(0, $max)];
+
+    try {
+        for ($i = 0; $i < $length; $i++) {
+                $password .= $chars[random_int(0, $max)];
+        }
     }
+    catch (RandomException $e) {
+        echo $e->getMessage();
+    }
+
     return $password;
 }

@@ -1,46 +1,61 @@
 <?php
-session_start();
-$_SESSION["__auth__"] = "../";
-require_once __DIR__ . "/../auth/check.php";
+// ==================================================================================
+// This is a pages that is used to navigate to the different admin pages.
+// ==================================================================================
 
-require_once "../utils/bdd_connect.php"; require_once "../utils/user_utils.php";
-/** @var $bdd PDO */
+// Relative path to the PHP file, used as a reference within the website pages.
+$_PHP = "../";
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+$_SESSION["__auth__"] = $_PHP;
+require_once $_PHP . "auth/check.php";
+// ==================================================================================
+/**Variable declaration.
+ * <br>
+ * Main variables:
+ * @var $bdd PDO The database connection.
+ */
 
 if (!hasPermission($bdd, $_SESSION["username"], 301)) {
     header("Location: ../index.php");
     exit;
 }
+
+// Basic page state
+$state_default = 0;     // Everything is fine
+$state_success = 1;     // It work GG
+$state_error   = -1;    // Skill issue
+$page_state    = $state_default;
+// ==================================================================================
 ?>
 <!DOCTYPE html>
 <html lang="fr">
     <head>
         <title>Panneau admin</title>
-        <meta charset="UTF-8">
-        <link rel="stylesheet" type="text/css" href="../../css/main_style/main.css">
-        <link rel="stylesheet" type="text/css" href="../../css/main_style/class.css">
-        <link rel="stylesheet" type="text/css" href="../../css/main_style/id.css">
+        <?php include $_PHP . "utils/shortcut/meta.php"; ?>
     </head>
 
-    <body class="bg-color-wh d-flex flex-1 flex-column">
-        <?php include "../utils/main_header.html"; ?>
+    <body class="flex-main-column">
+        <?php include $_PHP . "utils/shortcut/header.php"; ?>
 
         <h1 class="txt-center">Panel administrateur</h1>
 
-        <section id="main" class="bg-color-wh d-flex flex-1 flex-center flex-row">
-            <div class="horizontal-placeholder"></div>
+        <section id="main" class="flex-main-row">
             <div class="vertical-placeholder"></div>
 
             <nav id="side-menu" class="bg-color-lg d-flex flex-left flex-column">
                 <h2 class="txt-center">Navigation</h2>
 
-                <a class='link-1 txt-color-bk' href='user_select.php'>Trouver une fiche personnel</a>
-                <a class='link-1 txt-color-bk' href='create_user.php'>Créer un compte utilisateur</a>
+                <a class='link-1' href='user_select.php'>Trouver une fiche personnel</a>
+                <a class='link-1' href='create_user.php'>Créer un compte utilisateur</a>
             </nav>
 
             <div class="vertical-placeholder"></div>
 
-            <section class="bg-color-wh d-flex flex-center flex-column display">
-                <article class="bg-color-lg d-flex flex-center flex-column sub-display">
+            <section id="display" class="flex-main-column">
+                <article class="bg-color-lg flex-main-column sub-display">
                     <h2 class="txt-center">Titre</h2>
 
                     <p class="margin-0">Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed non risus. Suspendisse lectus tortor,
@@ -73,6 +88,6 @@ if (!hasPermission($bdd, $_SESSION["username"], 301)) {
             <div class="vertical-placeholder"></div>
         </section>
 
-        <footer class="bg-color-bu"></footer>
+        <?php include $_PHP . "utils/shortcut/footer.php"; ?>
     </body>
 </html>

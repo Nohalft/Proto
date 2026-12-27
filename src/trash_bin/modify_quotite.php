@@ -1,4 +1,8 @@
 <?php
+if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    http_response_code(403);
+    exit("Accès interdit");
+}
 session_start();
 require "../utils/bdd_connect.php"; require "../utils/state_utils.php";
 require "../utils/user_utils.php";  require "../utils/update_utils.php";

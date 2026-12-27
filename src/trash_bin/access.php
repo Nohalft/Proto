@@ -1,4 +1,8 @@
 <?php
+if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    http_response_code(403);
+    exit("Accès interdit");
+}
 require_once "./header.php";
 /** @var $bdd PDO
 * @var $section string

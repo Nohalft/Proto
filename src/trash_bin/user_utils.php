@@ -1,4 +1,8 @@
 <?php
+if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    http_response_code(403);
+    exit("Accès interdit");
+}
 require_once "general_utils.php";
 require_once __DIR__ . "/LogEntry.php";
 use sae\php\utils\LogEntry;

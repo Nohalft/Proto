@@ -1,4 +1,8 @@
 <?php
+if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    http_response_code(403);
+    exit("Accès interdit");
+}
 /** 1- Menu déroulant pour tous les utilisateurs
  *2- Menu déroulant pour tous les nom de status
  *3- Verifier si le status n'est pas déjà affecté à l'utilisateur ou peut être affecté à l'utilisateur

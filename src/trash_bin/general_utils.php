@@ -1,4 +1,8 @@
 <?php
+if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    http_response_code(403);
+    exit("Accès interdit");
+}
 /**
  * @deprecated Use {@link getUser()}.<br>
  * Give the list of all the Users' ID contained in the table 'fichepersonnel'.

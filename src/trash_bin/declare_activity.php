@@ -1,4 +1,8 @@
 <?php
+if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    http_response_code(403);
+    exit("Accès interdit");
+}
 session_start();
 require "../utils/bdd_connect.php"; require "../utils/user_utils.php"; require "../utils/activity_utils.php";
 /** @var $bdd PDO */
@@ -16,9 +20,9 @@ $list_categories = getActivityCategory($bdd);
     <head>
         <title>Déclarer une activité</title>
         <meta charset="UTF-8">
-        <link rel="stylesheet" type="text/css" href="../../../css/main_style/main.css">
-        <link rel="stylesheet" type="text/css" href="../../../css/main_style/class.css">
-        <link rel="stylesheet" type="text/css" href="../../../css/main_style/id.css">
+        <link rel="stylesheet" type="text/css" href="../css/main_style/main.css">
+        <link rel="stylesheet" type="text/css" href="../css/main_style/class.css">
+        <link rel="stylesheet" type="text/css" href="../css/main_style/id.css">
     </head>
 
     <body class="bg-color-wh d-flex flex-1 flex-column">
@@ -33,8 +37,8 @@ $list_categories = getActivityCategory($bdd);
             <nav id="side-menu" class="bg-color-lg d-flex flex-left flex-column">
                 <h2 class="txt-center">Navigation</h2>
 
-                <a class='link-1 txt-color-bk' href='../research_activity.php'>Chercher une activité</a>
-                <a class='link-1 txt-color-bk' href='../modify_activity.php'>Modifier une activité</a>
+                <a class='link-1 txt-color-bk' href='../php/activity/research_activity.php'>Chercher une activité</a>
+                <a class='link-1 txt-color-bk' href='../php/activity/modify_activity.php'>Modifier une activité</a>
 
                 <h2 class="txt-center">Informations</h2>
             </nav>

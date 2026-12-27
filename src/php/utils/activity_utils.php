@@ -83,8 +83,7 @@ function getTypeNames(PDO $bdd):array
  */
 function getTypeByName(PDO $bdd, string $name):?string
 {
-    $id = prepareAndExecute($bdd,"SELECT idtype FROM type WHERE LOWER(nom) = LOWER(?)", [$name])->fetchColumn();
-    return $id === false ? null : $id;
+    return prepareAndExecute($bdd,"SELECT idtype FROM type WHERE LOWER(nom) = LOWER(?)", [$name])->fetchColumn() ?: null;
 }
 
 /**
@@ -93,13 +92,21 @@ function getTypeByName(PDO $bdd, string $name):?string
  * @param string $id The type's id.
  * @return string|null The type's name, null if it doesn't exist.
  */
-function getTypeByid(PDO $bdd, string $id):?string
+function getTypeById(PDO $bdd, string $id):?string
 {
-    $name = prepareAndExecute($bdd,"SELECT nom FROM type WHERE idtype = ?", [$id])->fetchColumn();
-    return $name === false ? null : $name;
+    return prepareAndExecute($bdd,"SELECT nom FROM type WHERE idtype = ?", [$id])->fetchColumn() ?: null;
+}
+
+function getTypesByCategorie(PDO $bdd, string $idCategorie): array {
+    return prepareAndExecute($bdd,
+        "SELECT t.idtype, t.nom FROM Type t
+               JOIN Catalogue c USING (idtype)
+               WHERE c.idcategorie = ? ORDER BY t.nom",
+              [$idCategorie])->fetchAll(PDO::FETCH_ASSOC);
 }
 
 /**
+ * @deprecated Marked for deletion
  * Get all the types associated with a category.
  * @param PDO $bdd The connection to the database.
  * @param string $cat The category's ID.
@@ -120,8 +127,8 @@ function getTypeByCategorie(PDO $bdd, string $cat):array
 function getTypeNamesByCategorie(PDO $bdd, string $cat):array
 {
     $rtn = array();
-    foreach (getTypeByCategorie($bdd, $cat) as $idType) {
-        $rtn[] = getTypeByid($bdd, $idType);
+    foreach (getTypesByCategorie($bdd, $cat) as $type) {
+        $rtn[] = getTypeById($bdd, $type["idtype"]);
     }
     return $rtn;
 }
@@ -271,6 +278,25 @@ const ACTIVITY_SELECT = "SELECT a.*, t.nom AS nomtype, cat.nom AS categorie
                          JOIN categorie cat ON cat.idcategorie = c.idcategorie";
 
 /**
+ * Get an activity with the names of its type and category.
+ * @param PDO $bdd The connection to the database.
+ * @param int $idActivite The activity's ID.
+ * @param string|null $user If specified, the activity is only returned if this User participates in it.
+ * @return array|null All the activity's columns + 'nomtype' and 'categorie', null if not found.
+ */
+function getActivity(PDO $bdd, int $idActivite, ?string $user = null):?array
+{
+    if (!$user) {
+        $activity = prepareAndExecute($bdd, ACTIVITY_SELECT . " WHERE a.idactivite = ?", [$idActivite])->fetch(PDO::FETCH_ASSOC);
+    } else {
+        $activity = prepareAndExecute($bdd, ACTIVITY_SELECT . "
+             JOIN activiteutilisateur au ON au.idactivite = a.idactivite
+             WHERE a.idactivite = ? AND au.utilisateur = ?", [$idActivite, $user])->fetch(PDO::FETCH_ASSOC);
+    }
+    return $activity === false ? null : $activity;
+}
+
+/**
  * Check if an activity with the same name and the same catalogue's entry was already declared
  * by a member of the specified structure.
  * @param PDO $bdd The connection to the database.
@@ -345,25 +371,6 @@ function updateActivity(PDO $bdd, int $idActivite, string $name, ?string $dateDe
 }
 
 /**
- * Get an activity with the names of its type and category.
- * @param PDO $bdd The connection to the database.
- * @param int $idActivite The activity's ID.
- * @param string|null $user If specified, the activity is only returned if this User participates in it.
- * @return array|null All the activity's columns + 'nomtype' and 'categorie', null if not found.
- */
-function getActivity(PDO $bdd, int $idActivite, ?string $user = null):?array
-{
-    if ($user === null) {
-        $activity = prepareAndExecute($bdd, ACTIVITY_SELECT . " WHERE a.idactivite = ?", [$idActivite])->fetch(PDO::FETCH_ASSOC);
-    } else {
-        $activity = prepareAndExecute($bdd, ACTIVITY_SELECT . "
-             JOIN activiteutilisateur au ON au.idactivite = a.idactivite
-             WHERE a.idactivite = ? AND au.utilisateur = ?", [$idActivite, $user])->fetch(PDO::FETCH_ASSOC);
-    }
-    return $activity === false ? null : $activity;
-}
-
-/**
  * Get the list of all the activities of a User.
  * @param PDO $bdd The connection to the database.
  * @param string $user The User's ID.
@@ -372,7 +379,7 @@ function getActivity(PDO $bdd, int $idActivite, ?string $user = null):?array
 function getUserActivities(PDO $bdd, string $user):array
 {
     return prepareAndExecute($bdd,
-        "SELECT a.idactivite, a.nomactivite, t.nom AS nomtype, cat.nom AS categorie
+        "SELECT au.utilisateur, a.idactivite, a.nomactivite, t.nom AS nomtype, cat.nom AS categorie, au.idattribut
          FROM activite a
          JOIN activiteutilisateur au ON au.idactivite = a.idactivite
          JOIN catalogue c ON c.idcatalogue = a.idcatalogue

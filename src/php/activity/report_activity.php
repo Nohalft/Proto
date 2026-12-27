@@ -1,36 +1,48 @@
 <?php
-session_start();
-require "../utils/bdd_connect.php";
-require "../utils/user_utils.php";
-require "../utils/activity_utils.php";
-require "../utils/personal_profile_utils.php";
+// ==================================================================================
+// Create an activities report on a specified period.
+// ==================================================================================
 
-/** @var PDO $bdd */
+// Relative path to the PHP file, used as a reference within the website pages.
+$_PHP = "../";
 
-// États de la page
-$state_default = 0;
-$state_EmptyInputFormat = 1; // Une des deux dates n'est pas renseignée
-$state_InvalidPeriod = 2;    // La date de début est après la date de fin
-$state_noActivity = 3;       // CA 2 : aucune activité sur la période
-$state_success = 4;          // CA 1 : le rapport est généré
-$state_pdfError = 5;         // Le PDF n'a pas pu être créé sur le serveur
-
-$username = $_SESSION["username"] ?? null;
-$pageState = $state_default;
-
-// Si personne n'est connecté, on renvoie vers la page de connexion
-if (!isset($_SESSION["username"])) {
-    header("Location: ../auth/login.php"); // adapte le chemin
-    exit;
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
 }
+$_SESSION["__auth__"] = $_PHP;
+require_once $_PHP . "auth/check.php";
+require_once $_PHP . "utils/user_utils.php";
+require_once $_PHP . "utils/activity_utils.php";
+require_once $_PHP . "utils/personal_profile_utils.php";
+// ==================================================================================
+/**Variable declaration.
+ * <br>
+ * Main variables:
+ * @var $bdd PDO The database connection.
+ */
 
-// Valeurs par défaut : évite les variables non définies quand le formulaire n'est pas envoyé
-$periode_debut = "";
-$periode_fin = "";
-$fiche = null;
-$statut_courant = "Non renseigné";
+// Basic page state
+$state_default = 0;     // Everything is fine
+$state_success = 1;     // It work GG
+$state_error   = -1;    // Skill issue
+$page_state    = $state_default;
+
+// Advanced page state
+$state_EmptyInputFormat= -1;    // Nothing was sent by the form
+$state_InvalidPeriod   = -2;    // La date de début est après la date de fin
+$state_noActivity      = -3;    // Aucune activité sur la période
+$state_pdfError        = -4;    // Le PDF n'a pas pu être créé sur le serveur
+
+// Rough data used to define information used in the file.
+$username = $_SESSION["username"];
+
+// Placeholders
+$periode_debut= "";
+$periode_fin  = "";
+$fiche        = null;
+$statut_courant   = "Non renseigné";
 $liste_structures = [];
-$liste_activites = [];
+$liste_activites  = [];
 $nb_par_categorie = [];
 
 // ---------------------------------------------------------------------
@@ -41,17 +53,17 @@ if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST" &&
     $periode_fin   = trim($_POST["periode_fin"] ?? "");
 
     if ($periode_debut == "" || $periode_fin == "") {
-        $pageState = $state_EmptyInputFormat;
+        $page_state = $state_EmptyInputFormat;
     } elseif ($periode_debut > $periode_fin) {
         // Les dates sont au format AAAA-MM-JJ : on peut les comparer comme du texte
-        $pageState = $state_InvalidPeriod;
+        $page_state = $state_InvalidPeriod;
     } else {
         // Liste des activités de l'utilisateur ayant eu lieu (même partiellement) sur la période.
         $liste_activites = getUserActivitiesOnPeriod($bdd, $username, $periode_debut, $periode_fin);
 
         if (count($liste_activites) == 0) {
             // Aucune activité, on ne génère pas de rapport
-            $pageState = $state_noActivity;
+            $page_state = $state_noActivity;
         } else {
             // On récupère les informations de l'en-tête du rapport
 
@@ -75,7 +87,7 @@ if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST" &&
                 $nb_par_categorie[$act["categorie"]] = $nb_par_categorie[$act["categorie"]] + 1;
             }
 
-            $pageState = $state_success;
+            $page_state = $state_success;
         }
     }
 }
@@ -84,7 +96,7 @@ if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST" &&
 // 2. Téléchargement du rapport en LaTeX (.tex) ou en PDF
 //    Le fichier est envoyé AVANT le HTML de la page, puis on s'arrête (exit).
 // ---------------------------------------------------------------------
-if ($pageState == $state_success && isset($_POST["telecharger"])) {
+if ($page_state == $state_success && isset($_POST["telecharger"])) {
     // Construction du document LaTeX (le même texte sert pour le .tex et pour le PDF)
     // Les chaînes sont entre apostrophes : PHP ne transforme pas les \ du LaTeX.
     $tex = '\documentclass[11pt,a4paper]{article}' . "\n";
@@ -238,7 +250,7 @@ if ($pageState == $state_success && isset($_POST["telecharger"])) {
         }
 
         // pdflatex absent ou erreur : on réaffiche la page avec un message
-        $pageState = $state_pdfError;
+        $page_state = $state_pdfError;
     }
 }
 
@@ -270,180 +282,205 @@ function latexEscape($texte): string
     ];
     return strtr(str_replace("\r", "", (string)$texte), $remplacements);
 }
+// ==================================================================================
 ?>
 <!DOCTYPE html>
 <html lang="fr">
-<head>
-    <title>Rapport d'activités</title>
-    <meta charset="UTF-8">
-    <link rel="stylesheet" type="text/css" href="../../css/main_style/main.css">
-    <link rel="stylesheet" type="text/css" href="../../css/main_style/class.css">
-    <link rel="stylesheet" type="text/css" href="../../css/main_style/id.css">
-</head>
+    <head>
+        <title>Rapport d'activités</title>
+        <?php include $_PHP . "utils/shortcut/meta.php"; ?>
+    </head>
 
-<body class="bg-color-wh d-flex flex-1 flex-column">
-<?php include "../utils/main_header.html"; ?>
+    <body class="flex-main-column">
+        <?php include $_PHP . "utils/shortcut/header.php"; ?>
+        
+        <h1 class="txt-center">Rapport d'activités</h1>
 
-<h1 class="txt-center">Rapport d'activités</h1>
-
-<section id="main" class="bg-color-wh d-flex flex-1 flex-center flex-row">
-    <div class="horizontal-placeholder"></div>
-    <div class="vertical-placeholder"></div>
-
-    <nav id="side-menu" class="bg-color-lg d-flex flex-left flex-column">
-        <h2 class="txt-center">Navigation</h2>
-
-        <a class='link-1 txt-color-bk' href='declare_activity.php'>Déclarer une activité</a>
-        <a class='link-1 txt-color-bk' href='modify_activity.php'>Modifier une activité</a>
-        <a class='link-1 txt-color-bk' href='research_activity.php'>Chercher une activité</a>
-
-        <h2 class="txt-center">Informations</h2>
-
-        <?php
-        if ($pageState == $state_EmptyInputFormat) {
-            echo "<p>Veuillez renseigner la date de début et la date de fin de la période.</p>";
-        } elseif ($pageState == $state_InvalidPeriod) {
-            echo "<p>La date de début doit être avant la date de fin.</p>";
-        } elseif ($pageState == $state_noActivity) {
-            echo "<p>Aucune activité sur cette période : impossible de générer un rapport.</p>";
-        } elseif ($pageState == $state_success) {
-            echo "<p>Rapport généré !</p>";
-        } elseif ($pageState == $state_pdfError) {
-            echo "<p>Le PDF n'a pas pu être créé sur le serveur. Téléchargez la version LaTeX (.tex).</p>";
-        }
-        ?>
-    </nav>
-
-    <div class="vertical-placeholder"></div>
-
-    <section class="bg-color-wh d-flex flex-center flex-column display">
-
-        <!-- ===================== Choix de la période ===================== -->
-        <article class="bg-color-lg d-flex flex-center flex-column sub-display">
-            <h2>Choisir la période</h2>
-
-            <form action="report_activity.php" method="post">
-                <div>
-                    <label>Du :
-                        <input type="date" name="periode_debut" value="<?= htmlspecialchars($periode_debut) ?>" required>
-                    </label>
-                    <label>au :
-                        <input type="date" name="periode_fin" value="<?= htmlspecialchars($periode_fin) ?>" required>
-                    </label>
-                </div>
-
-                <button type="submit" name="generer_rapport" value="1">Générer le rapport</button>
-            </form>
-
-            <?php if ($pageState == $state_noActivity): ?>
-                <!-- CA 2 : aucune activité sur la période -->
-                <p>Le système ne peut pas générer de rapport : vous n'avez aucune activité déclarée
-                    entre le <?= displayDate($periode_debut) ?> et le <?= displayDate($periode_fin) ?>.</p>
-            <?php endif; ?>
-
+        <section id="main" class="flex-main-row">
             <div class="horizontal-placeholder"></div>
-        </article>
+            <div class="vertical-placeholder"></div>
 
-        <!-- ===================== Rapport (CA 1) ===================== -->
-        <?php if ($pageState == $state_success || $pageState == $state_pdfError): ?>
-            <article class="bg-color-lg d-flex flex-center flex-column sub-display">
-                <h2>Rapport d'activités individuel</h2>
-
-                <!-- En-tête du rapport -->
-                <div>
-                    <p><strong>Nom :</strong> <?= htmlspecialchars($fiche["prenom"] . " " . $fiche["nom"]) ?></p>
-                    <p><strong>Email :</strong> <?= htmlspecialchars($fiche["email_pro"]) ?></p>
-                    <p><strong>Statut actuel :</strong> <?= htmlspecialchars($statut_courant) ?></p>
-                    <p><strong>Structure(s) de rattachement :</strong>
-                        <?= count($liste_structures) == 0 ? "Aucune" : htmlspecialchars(implode(", ", $liste_structures)) ?>
-                    </p>
-                    <p><strong>Période :</strong> du <?= displayDate($periode_debut) ?> au <?= displayDate($periode_fin) ?></p>
-                    <p><strong>Rapport généré le :</strong> <?= date("d/m/Y") ?></p>
-                </div>
-
-                <!-- Synthèse : nombre d'activités par catégorie -->
-                <h2>Synthèse</h2>
-                <table>
-                    <tr>
-                        <th>Catégorie</th>
-                        <th>Nombre d'activités</th>
-                    </tr>
-                    <?php foreach ($nb_par_categorie as $nom_categorie => $nombre): ?>
-                        <tr>
-                            <td><?= htmlspecialchars($nom_categorie) ?></td>
-                            <td><?= $nombre ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                    <tr>
-                        <td><strong>Total</strong></td>
-                        <td><strong><?= count($liste_activites) ?></strong></td>
-                    </tr>
-                </table>
-
-                <!-- Détail : un tableau par catégorie -->
-                <h2>Détail des activités</h2>
+            <nav id="side-menu" class="d-flex flex-left flex-column">
+                <h2 class="txt-center">Navigation</h2>
+        
+                <a class="link-1" href="declare_activity.php">Déclarer une activité</a>
+                <a class="link-1" href="research_activity.php">Chercher une activité</a>
+        
+                <h2 class="txt-center">Informations</h2>
+        
                 <?php
-                $categorie_courante = "";
-                foreach ($liste_activites as $act) {
-                    // On ouvre un nouveau tableau à chaque changement de catégorie
-                    if ($act["categorie"] != $categorie_courante) {
-                        if ($categorie_courante != "") {
-                            echo "</table>";
-                        }
-                        $categorie_courante = $act["categorie"];
-                        echo "<h3>" . htmlspecialchars($categorie_courante) . "</h3>";
-                        echo "<table><tr><th>Activité</th><th>Type</th><th>Début</th><th>Fin</th><th>Mon rôle</th><th>Précisions</th></tr>";
-                    }
-                    ?>
-                    <tr>
-                        <td><?= htmlspecialchars($act["nomactivite"]) ?></td>
-                        <td><?= htmlspecialchars($act["nomtype"]) ?></td>
-                        <td><?= displayDate($act["date_debut"]) ?></td>
-                        <td><?= displayDate($act["date_fin"]) ?></td>
-                        <td><?= htmlspecialchars($act["role"] ?? "Non renseigné") ?></td>
-                        <td>
-                            <?php if (!is_null($act["tauxencadrement"])): ?>
-                                Encadrement : <?= htmlspecialchars($act["tauxencadrement"]) ?>%<br>
-                            <?php endif; ?>
-                            <?php if (!empty($act["nomcodirecteur"])): ?>
-                                Co-directeur : <?= htmlspecialchars($act["nomcodirecteur"]) ?>
-                                (<?= htmlspecialchars($act["tauxcodirecteur"] ?? "0") ?>%)<br>
-                            <?php endif; ?>
-                            <?php if (!empty($act["modefinancement"])): ?>
-                                <?= htmlspecialchars($act["modefinancement"]) ?><br>
-                            <?php endif; ?>
-                            <?php if (!empty($act["productionscientifique"])): ?>
-                                <?= nl2br(htmlspecialchars($act["productionscientifique"])) ?>
-                            <?php endif; ?>
-                        </td>
-                    </tr>
-                    <?php
-                }
-                if ($categorie_courante != "") {
-                    echo "</table>";
+                if ($page_state == $state_EmptyInputFormat) {
+                    echo "<p>Veuillez renseigner la date de début et la date de fin de la période.</p>";
+                } elseif ($page_state == $state_InvalidPeriod) {
+                    echo "<p>La date de début doit être avant la date de fin.</p>";
+                } elseif ($page_state == $state_noActivity) {
+                    echo "<p>Aucune activité sur cette période : impossible de générer un rapport.</p>";
+                } elseif ($page_state == $state_success) {
+                    echo "<p>Rapport généré !</p>";
+                } elseif ($page_state == $state_pdfError) {
+                    echo "<p>Le PDF n'a pas pu être créé sur le serveur. Téléchargez la version LaTeX (.tex).</p>";
                 }
                 ?>
+            </nav>
+        
+            <div class="vertical-placeholder"></div>
 
-                <div class="horizontal-placeholder"></div>
+            <section id="display" class="flex-main-column">
+        
+                <!-- ===================== Choix de la période ===================== -->
+                <article class="bg-color-lg flex-main-column sub-display">
+                    <h2>Choisir la période</h2>
+        
+                    <form action="report_activity.php" method="post">
+                        <div>
+                            <label>Du :
+                                <input type="date" name="periode_debut" value="<?= htmlspecialchars($periode_debut) ?>" required>
+                            </label>
+                            
+                            <label>au :
+                                <input type="date" name="periode_fin" value="<?= htmlspecialchars($periode_fin) ?>" required>
+                            </label>
+                        </div>
 
-                <!-- Téléchargement du rapport : la période est renvoyée dans des champs cachés -->
-                <form action="report_activity.php" method="post">
-                    <input type="hidden" name="periode_debut" value="<?= htmlspecialchars($periode_debut) ?>">
-                    <input type="hidden" name="periode_fin" value="<?= htmlspecialchars($periode_fin) ?>">
+                        <div class="d-flex">
+                            <div class="vertical-placeholder"></div>
 
-                    <button type="submit" name="telecharger" value="pdf">Télécharger en PDF</button>
-                    <button type="submit" name="telecharger" value="tex">Télécharger en LaTeX (.tex)</button>
-                </form>
+                            <button class="link-2" type="submit" name="generer_rapport" value="1">Générer le rapport</button>
 
-                <div class="horizontal-placeholder"></div>
-            </article>
-        <?php endif; ?>
+                            <div class="vertical-placeholder"></div>
+                        </div>
+                    </form>
+        
+                    <?php if ($page_state == $state_noActivity): ?>
+                        <!-- CA 2 : aucune activité sur la période -->
+                        <p>Le système ne peut pas générer de rapport : vous n'avez aucune activité déclarée
+                            entre le <?= displayDate($periode_debut) ?> et le <?= displayDate($periode_fin) ?>.</p>
+                    <?php endif; ?>
+        
+                    <div class="horizontal-placeholder"></div>
+                </article>
+        
+                <!-- ===================== Rapport (CA 1) ===================== -->
+                <?php if ($page_state == $state_success || $page_state == $state_pdfError): ?>
+                    <article class="bg-color-lg flex-main-column sub-display">
+                        <h2>Rapport d'activités individuel</h2>
+        
+                        <!-- En-tête du rapport -->
+                        <div>
+                            <p><strong>Nom :</strong> <?= htmlspecialchars($fiche["prenom"] . " " . $fiche["nom"]) ?></p>
+                            <p><strong>Email :</strong> <?= htmlspecialchars($fiche["email_pro"]) ?></p>
+                            <p><strong>Statut actuel :</strong> <?= htmlspecialchars($statut_courant) ?></p>
+                            <p><strong>Structure(s) de rattachement :</strong>
+                                <?= count($liste_structures) == 0 ? "Aucune" : htmlspecialchars(implode(", ", $liste_structures)) ?>
+                            </p>
+                            <p><strong>Période :</strong> du <?= displayDate($periode_debut) ?> au <?= displayDate($periode_fin) ?></p>
+                            <p><strong>Rapport généré le :</strong> <?= date("d/m/Y") ?></p>
+                        </div>
+        
+                        <!-- Synthèse : nombre d'activités par catégorie -->
+                        <h2>Synthèse</h2>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th class="bg-color-mg">Catégorie</th>
+                                    <th class="bg-color-mg">Nombre d'activités</th>
+                                </tr>
+                            </thead>
+        
+                            <tbody>
+                                <?php foreach ($nb_par_categorie as $nom_categorie => $nombre): ?>
+                                    <tr>
+                                        <td class="bg-color-wh"><?= htmlspecialchars($nom_categorie) ?></td>
+                                        <td class="bg-color-wh"><?= $nombre ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                                <tr>
+                                    <td class="bg-color-wh"><strong>Total</strong></td>
+                                    <td class="bg-color-wh"><strong><?= count($liste_activites) ?></strong></td>
+                                </tr>
+                            </tbody>
+                        </table>
+        
+                        <!-- Détail : un tableau par catégorie -->
+                        <h2>Détail des activités</h2>
+        
+                        <?php
+                        $categorie_courante = "";
+                        foreach ($liste_activites as $act) {
+                            // On ouvre un nouveau tableau à chaque changement de catégorie
+                            if ($act["categorie"] != $categorie_courante) {
+                                $categorie_courante = $act["categorie"];
+                                echo "<h3>$categorie_courante</h3>";
+                            }
+                            ?>
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th class="bg-color-mg">Activité</th>
+                                        <th class="bg-color-mg">Type</th>
+                                        <th class="bg-color-mg">Début</th>
+                                        <th class="bg-color-mg">Fin</th>
+                                        <th class="bg-color-mg">Mon rôle</th>
+                                        <th class="bg-color-mg">Précisions</th>
+                                    </tr>
+                                </thead>
+        
+                                <tbody>
+                                    <tr>
+                                        <td class="bg-color-wh"><?= htmlspecialchars($act["nomactivite"]) ?></td>
+                                        <td class="bg-color-wh"><?= htmlspecialchars($act["nomtype"]) ?></td>
+                                        <td class="bg-color-wh"><?= displayDate($act["date_debut"]) ?></td>
+                                        <td class="bg-color-wh"><?= displayDate($act["date_fin"]) ?></td>
+                                        <td class="border-reg"><?= htmlspecialchars($act["role"] ?? "Non renseigné") ?></td>
+                                        <td class="bg-color-wh">
+                                            <?php if (!is_null($act["tauxencadrement"])): ?>
+                                                Encadrement : <?= htmlspecialchars($act["tauxencadrement"]) ?>%<br>
+                                            <?php endif; ?>
+                                            <?php if (!empty($act["nomcodirecteur"])): ?>
+                                                Co-directeur : <?= htmlspecialchars($act["nomcodirecteur"]) ?>
+                                                (<?= htmlspecialchars($act["tauxcodirecteur"] ?? "0") ?>%)<br>
+                                            <?php endif; ?>
+                                            <?php if (!empty($act["modefinancement"])): ?>
+                                                <?= htmlspecialchars($act["modefinancement"]) ?><br>
+                                            <?php endif; ?>
+                                            <?php if (!empty($act["productionscientifique"])): ?>
+                                                <?= nl2br(htmlspecialchars($act["productionscientifique"])) ?>
+                                            <?php endif; ?>
+                                        </td class="border-reg">
+                                    </tr>
+                                </tbody>
+                            </table>
+                        <?php } ?>
+        
+                        <div class="horizontal-placeholder"></div>
+        
+                        <!-- Téléchargement du rapport : la période est renvoyée dans des champs cachés -->
+                        <form action="report_activity.php" method="post">
+                            <input type="hidden" name="periode_debut" value="<?= htmlspecialchars($periode_debut) ?>">
+                            <input type="hidden" name="periode_fin" value="<?= htmlspecialchars($periode_fin) ?>">
 
-    </section>
+                            <div class="d-flex">
+                                <div class="vertical-placeholder"></div>
 
-    <div class="vertical-placeholder"></div>
-</section>
+                                <button class="link-2" type="submit" name="telecharger" value="pdf">Télécharger en PDF</button>
 
-<?php include "../utils/main_footer.html"; ?>
-</body>
+                                <div class="vertical-placeholder"></div>
+
+                                <button class="link-2" type="submit" name="telecharger" value="tex">Télécharger en LaTeX (.tex)</button>
+
+                                <div class="vertical-placeholder"></div>
+                            </div>
+                        </form>
+        
+                        <div class="horizontal-placeholder"></div>
+                    </article>
+                <?php endif; ?>
+        
+            </section>
+        
+            <div class="vertical-placeholder"></div>
+        </section>
+        
+        <?php include $_PHP . "utils/shortcut/footer.php"; ?>
+    </body>
 </html>

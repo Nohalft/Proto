@@ -1,66 +1,67 @@
 <?php
-session_start();
-$_SESSION["__auth__"] = "./";
-require_once __DIR__ . "/auth/check.php";
+// ==================================================================================
+// Home page
+// ==================================================================================
 
-require_once "./utils/bdd_connect.php";
+// Relative path to the PHP file, used as a reference within the website pages.
+$_PHP = "./";
+
+session_start();
+$_SESSION["__auth__"] = $_PHP;
+require_once $_PHP . "auth/check.php";
+// ==================================================================================
 /** @var $bdd PDO */
 
 $username = $_SESSION["username"];
-
+// ==================================================================================
 ?>
 <!DOCTYPE html>
 <html lang="fr">
     <head>
         <title>Profile</title>
-        <meta charset="UTF-8">
-        <link rel="stylesheet" type="text/css" href="../css/main_style/main.css">
-        <link rel="stylesheet" type="text/css" href="../css/main_style/class.css">
-        <link rel="stylesheet" type="text/css" href="../css/main_style/id.css">
+        <?php include $_PHP . "utils/shortcut/meta.php"; ?>
     </head>
 
-    <body class="bg-color-wh d-flex flex-1 flex-column">
-        <header class="bg-color-bu d-flex">
-            <div class="placeholder d-flex flex-1 flex-center"></div>
+    <body class="flex-main-column">
+        <header class="bg-color-bu flex-main-row">
+            <div class="d-flex flex-left width-quarter padding-10"></div>
 
-            <div class="d-flex flex-1">
+            <div class="d-flex flex-center width-half">
                 <a href="index.php"><img src="../img/Logo_UPHF.png" alt="Logo UPHF" id="logo"></a>
             </div>
 
-            <div class="d-flex flex-1 flex-right">
-                <a class="link-1 txt-color-bk" href="./auth/logout.php">Se déconnecter</a>
+            <div class="d-flex flex-right width-quarter padding-10">
+                <a class="link-1" href="./auth/logout.php">Se déconnecter</a>
             </div>
         </header>
 
         <h1 class="txt-center">Profil</h1>
 
-        <section id="main" class="bg-color-wh d-flex flex-1 flex-center flex-row">
-            <div class="horizontal-placeholder"></div>
+        <section id="main" class="flex-main-row">
             <div class="vertical-placeholder"></div>
 
-            <nav id="side-menu" class="bg-color-lg d-flex flex-left flex-column">
+            <nav id="side-menu" class="d-flex flex-left flex-column">
                 <h2 class="txt-center">Navigation</h2>
 
-                <a class="link-1 txt-color-bk" href="personal_profile/view.php">Fiche personnel</a>
-                <a class="link-1 txt-color-bk" href="./admin/panel.php">Panneau administratif</a> <!-- Will be moved when Admin is properly define -->
-                <a class="link-1 txt-color-bk" href="activity/declare_activity.php">Déclarer une activité</a>
-                <a class="link-1 txt-color-bk" href="activity/catalog.php">Ajouter un type</a> <!--  Will be moved when Admin is properly define -->
-                <a class="link-1 txt-color-bk" href="activity/modify_activity.php">Modifier activité</a>
-                <a class="link-1 txt-color-bk" href="activity/report_activity.php">Rapport  d'activité</a>
-                <a class="link-1 txt-color-bk" href="activity/import_publication.php">Import publication</a>
+                <a class="link-1" href="personal_profile/view.php">Fiche personnel</a>
+                <a class="link-1" href="activity/research_activity.php">Activités</a>
+                <a class="link-1" href="activity/catalog.php">Catalogue</a>
+                <a class="link-1" href="admin/panel.php">Panneau administratif</a> <!-- Will be moved when Admin is properly define -->
+                <a class="link-1" href="activity/report_activity.php">Rapport d'activité</a>
+                <a class="link-1" href="activity/import_publication.php">Import publication</a>
             </nav>
 
             <div class="vertical-placeholder"></div>
 
-            <section class="bg-color-wh d-flex flex-center flex-column flex-1 display">
-                <article class="bg-color-lg d-flex flex-center flex-column sub-display">
-                    <p>Identifiant : <?=htmlspecialchars($username)?></p><br>
+            <section id="display" class="flex-main-column">
+                <article class="bg-color-lg flex-main-column sub-display">
+                    <p>Identifiant : <?=htmlspecialchars($username)?></p>
                 </article>
             </section>
 
             <div class="vertical-placeholder"></div>
         </section>
 
-        <?php include "./utils/main_footer.html"; ?>
+        <?php include $_PHP . "utils/shortcut/footer.php"; ?>
     </body>
 </html>

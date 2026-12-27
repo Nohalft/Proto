@@ -80,25 +80,6 @@ function getRolePermissionsId(PDO $bdd, string $idRole):array
 }
 
 /**
- * @deprecated Use version in admin_utils.php.
- * Generate a new random password.
- * @param int $length The length of the new password.
- * @return string The new password.
- * @throws RandomException
- */
-function generatePassword(int $length = 12):string
-{
-    $chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    $max = strlen($chars)-1;
-
-    $password = '';
-    for ($i = 0; $i < $length; $i++) {
-        $password .= $chars[random_int(0, $max)];
-    }
-    return $password;
-}
-
-/**
  * Shortcut to the htmlspecialchars function (used by personal_profile/header.php and admin/user_select.php).
  * @param string|null $s the string to secure
  * @return string the secured string

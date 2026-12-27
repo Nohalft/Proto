@@ -1,19 +1,52 @@
-<?php /** @var $bdd PDO*/
+<?php
+// ==================================================================================
+// Page dedicated to affiliations editions.
+// ==================================================================================
+
+// Relative path to the PHP file, used as a reference within the website pages.
+$_PHP = "../";
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+$_SESSION["__auth__"] = $_PHP;
+require_once $_PHP . "auth/check.php";
+require_once $_PHP . "utils/update_utils.php";
+require_once $_PHP . "utils/user_utils.php";
+require_once $_PHP . "utils/admin_utils.php";
+// ==================================================================================
 
 ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
 use JetBrains\PhpStorm\NoReturn;
+// ==================================================================================
+/**Variable declaration.
+ * <br>
+ * Main variables:
+ * @var $bdd PDO The database connection.
+ */
 
-session_start();
-$_SESSION["__auth__"] = "../";
-require_once __DIR__ . "/../auth/check.php";
+// Basic page state
+$state_default = 0;     // Everything is fine
+$state_success = 1;     // It work GG
+$state_error   = -1;    // Skill issue
+$page_state    = $state_default;
 
-require_once "../utils/bdd_connect.php";
-require_once "../utils/update_utils.php";
-require_once "../utils/user_utils.php";
-require_once "../utils/admin_utils.php";
+// Rough data used to define information used in the file.
+$username = $_SESSION["username"];
+
+// Placeholders
+$has    = [];
+$hasNot = [];
+$eQuota = 0;
+$eEnding= null;
+$eOwner = false;
+$structure = null;
+$targetUser= "";
+$editionEnabled = false;
+// ==================================================================================
 
 #[NoReturn]
 function getBack(string $viewing = ""):void
@@ -30,15 +63,7 @@ function validate(PDO $bdd, string $username, string $targetUser): void
         getBack($targetUser);
     }
 }
-
-$username = $_SESSION["username"];
-
-$structure = null;
-$targetUser = "";
-$owner = false;
-$has = [];
-$hasNot = [];
-$editionEnabled = false;
+// ==================================================================================
 
 if (($_SERVER["REQUEST_METHOD"]??"") == "GET") {
     $targetUser = $_GET["user"]??"";
@@ -53,9 +78,9 @@ else if (($_SERVER["REQUEST_METHOD"]??"") == "POST") {
 
     if ($structure) {
         if (isset($_POST["create"])) {
-            $owner = isset($_POST["owner"]);
+            $eOwner = isset($_POST["owner"]);
             if (!getUserAffiliations($bdd, $targetUser, $structure)) {
-                addUserAffiliation($bdd, $username, $targetUser, $structure, $owner);
+                addUserAffiliation($bdd, $username, $targetUser, $structure, $eOwner);
                 getBack($targetUser);
             }
         }else if (isset($_POST["delete"])) {
@@ -63,12 +88,27 @@ else if (($_SERVER["REQUEST_METHOD"]??"") == "POST") {
             getBack($targetUser);
         }else if (isset($_POST["edit"])) {
             $editionEnabled = true;
+            $affiliation = getUserAffiliations($bdd, $targetUser, $structure);
+            $eEnding = $affiliation["date_fin"]??null;
+            $eOwner = $affiliation["estresponsable"]??false;
+            $eQuota = $affiliation["quotite"]??0;
         }
         else if (isset($_POST["edit-confirm"])) {
-            $editionEnabled = true;
+            $eEnding = $_POST["ending"]??null;
+            $eOwner = $_POST["owner"]??false;
+            $eQuota = $_POST["quota"]??0;
+            echo "E:" . $eEnding . " O:" . $eOwner . " Q:" . $eQuota;
+            trigger_error("Chehhh", E_USER_ERROR);
+            updateUserAffiliation($bdd, $username, $targetUser, $structure, $eEnding, $eQuota, $eOwner);
+            /*$affiliation = getUserAffiliations($bdd, $targetUser, $structure);
+            if ($eQuota != $affiliation["quotite"] || $eOwner != $affiliation["estresponsable"] || $eEnding != $affiliation["date_fin"]) {
+                trigger_error("Chehhh", E_USER_ERROR);
+
+            }*/
         }
     }
 }
+// ==================================================================================
 
 // Liste des structures
 $structures = getActiveStructures($bdd);
@@ -82,45 +122,41 @@ foreach ($structures as $row) {
 }
 
 $disabledEdit = $editionEnabled ? "" : " disabled";
-$quota = 0; //TODO use a method to query affiliation quota getAffiliationQuota(idUser, idStructure)
+// ==================================================================================
 ?>
 
 <!DOCTYPE html>
 <html lang="fr">
     <head>
         <title>Édition de rattachement</title>
-        <meta charset="UTF-8">
-        <link rel="stylesheet" type="text/css" href="../../css/main_style/main.css">
-        <link rel="stylesheet" type="text/css" href="../../css/main_style/class.css">
-        <link rel="stylesheet" type="text/css" href="../../css/main_style/id.css">
+        <?php include $_PHP . "utils/shortcut/meta.php"; ?>
     </head>
-    <body class="bg-color-wh d-flex flex-1 flex-column">
-        <?php include "../utils/main_header.html"; ?>
 
-        <section id="main" class="bg-color-wh d-flex flex-1 flex-center flex-row">
-            <div class="horizontal-placeholder"></div>
+    <body class="flex-main-column">
+        <?php include $_PHP . "utils/shortcut/header.php"; ?>
+
+        <section id="main" class="flex-main-row">
             <div class="vertical-placeholder"></div>
 
-            <section id="side-menu" class="bg-color-lg d-flex flex-left flex-column">
-                <nav  class="bg-color-lg d-flex flex-left flex-column">
-                    <h2 class="txt-center">Navigation</h2>
-                    <a class="link-1 txt-color-bk" href="./panel.php">Retour au panneau</a>
-                    <a class="link-1 txt-color-bk" href="../personal_profile/view.php?viewing=<?=$targetUser?>">Retour à la fiche</a>
-                </nav>
-            </section>
+            <nav id="side-menu" class="d-flex flex-left flex-column">
+                <h2 class="txt-center">Navigation</h2>
+
+                <a class="link-1" href="./panel.php">Retour au panneau</a>
+                <a class="link-1" href="../personal_profile/view.php?viewing=<?=$targetUser?>">Retour à la fiche</a>
+            </nav>
 
             <div class="vertical-placeholder"></div>
 
-            <section class="bg-color-wh d-flex flex-center flex-column flex-1 display">
+            <section id="display" class="flex-main-column">
                 <!--Creation-->
-                <article class="bg-color-lg d-flex flex-center flex-column sub-display">
+                <article class="bg-color-lg flex-main-column sub-display">
                     <h2 class="txt-center">Ajouter un rattachement</h2>
 
-                    <form class="max-width" method="post" action="edit_affiliation.php">
-                        <div class="d-flex flex-center flex-column form-fields">
+                    <form class="width-full" method="post" action="edit_affiliation.php">
+                        <div class="flex-main-column form-fields">
                             <input type="hidden" name="user" value="<?=$targetUser?>">
 
-                            <div class="d-flex flex-center flex-row">
+                            <div>
                                 <label>
                                     Structure
                                     <select name="structure">
@@ -133,20 +169,22 @@ $quota = 0; //TODO use a method to query affiliation quota getAffiliationQuota(i
                                 </label>
                             </div>
 
-                            <div class="vertical-placeholder"></div>
-
                             <div>
                                 <label class="txt-center">
                                     Résponsable:
-                                    <input type="checkbox" name="owner" <?=$owner?" selected" : ""?>>
+                                    <input type="checkbox" name="owner" <?=$eOwner?" selected" : ""?>>
                                 </label>
                             </div>
                         </div>
 
                         <div class="horizontal-placeholder"></div>
 
-                        <div>
-                            <button type="submit" name="create" value="1">Ajouter</button>
+                        <div class="d-flex">
+                            <div class="vertical-placeholder"></div>
+
+                            <button class="link-2" name="create" value="1">Ajouter</button>
+
+                            <div class="vertical-placeholder"></div>
                         </div>
                     </form>
                 </article>
@@ -154,12 +192,13 @@ $quota = 0; //TODO use a method to query affiliation quota getAffiliationQuota(i
                 <div class="horizontal-placeholder"></div>
 
                 <!--Modification-->
-                <article class="bg-color-lg d-flex flex-center flex-column sub-display">
+                <article class="bg-color-lg flex-main-column sub-display">
                     <h2 class="txt-center">Modifier un rattachement</h2>
 
-                    <form class="max-width" method="post" action="edit_affiliation.php">
-                        <div class="d-flex flex-center flex-column form-fields">
+                    <form class="width-full" method="post" action="edit_affiliation.php">
+                        <div class="flex-main-column form-fields">
                             <input type="hidden" name="user" value="<?=$targetUser?>">
+
                             <div>
                                 <label>
                                     Structure
@@ -172,35 +211,35 @@ $quota = 0; //TODO use a method to query affiliation quota getAffiliationQuota(i
                                     </select>
                                 </label>
                             </div>
-                        </div>
 
-                        <div class="horizontal-placeholder"></div>
+                            <div class="horizontal-placeholder"></div>
 
-                        <div class="d-flex flex-center flex-column form-fields">
                             <label>
                                 Date de fin
-                                <input type="date" name="ending"<?=$disabledEdit?>>
+                                <input type="date" name="ending"<?=$disabledEdit?> value="<?=$eEnding?>">
                             </label>
 
                             <div class="vertical-placeholder"></div>
 
                             <label>
                                 Quotité (%)
-                                <input type="number" min="0" max="100" step="1" name="quota" value="<?=$quota?>"<?=$disabledEdit?>>
+                                <input type="number" min="0" max="100" step="1" name="quota" value="<?=$eQuota?>"<?=$disabledEdit?>>
                             </label>
 
-                            <div class="vertical-placeholder"></div>
-
                             <label class="txt-center">
-                                Résponsable (<?=$owner?'Oui':'Non'?>):
-                                <input type="checkbox" name="owner" <?=$owner?" selected" : ""?><?=$disabledEdit?>>
+                                Résponsable (<?=$eOwner?'Oui':'Non'?>):
+                                <input type="checkbox" name="owner" <?=$eOwner?" selected" : ""?><?=$disabledEdit?>>
                             </label>
                         </div>
 
                         <div class="horizontal-placeholder"></div>
 
-                        <div>
-                            <button type="submit" name="edit<?=$editionEnabled?'-confirm':''?>" value="1"><?=$editionEnabled?'Confirmer':'Modifier'?></button>
+                        <div class="d-flex">
+                            <div class="vertical-placeholder"></div>
+
+                            <button class="link-2" type="submit" name="edit<?=$editionEnabled?'-confirm':''?>" value="1"><?=$editionEnabled?'Confirmer':'Modifier'?></button>
+
+                            <div class="vertical-placeholder"></div>
                         </div>
                     </form>
                 </article>
@@ -208,12 +247,13 @@ $quota = 0; //TODO use a method to query affiliation quota getAffiliationQuota(i
                 <div class="horizontal-placeholder"></div>
 
                 <!--Deletion-->
-                <article class="bg-color-lg d-flex flex-center flex-column sub-display">
+                <article class="bg-color-lg flex-main-column sub-display">
                     <h2 class="txt-center">Retirer un rattachement</h2>
 
-                    <form class="max-width" method="post" action="edit_affiliation.php">
-                        <div class="d-flex flex-center flex-column form-fields">
+                    <form class="width-full" method="post" action="edit_affiliation.php">
+                        <div class="flex-main-column form-fields">
                             <input type="hidden" name="user" value="<?=$targetUser?>">
+
                             <div>
                                 <label>
                                     Structure
@@ -230,8 +270,12 @@ $quota = 0; //TODO use a method to query affiliation quota getAffiliationQuota(i
 
                         <div class="horizontal-placeholder"></div>
 
-                        <div>
-                            <button type="submit" name="delete" value="1">Retirer</button>
+                        <div class="d-flex">
+                            <div class="vertical-placeholder"></div>
+
+                            <button class="link-2" type="submit" name="delete" value="1">Retirer</button>
+
+                            <div class="vertical-placeholder"></div>
                         </div>
                     </form>
                 </article>
@@ -240,6 +284,6 @@ $quota = 0; //TODO use a method to query affiliation quota getAffiliationQuota(i
             <div class="vertical-placeholder"></div>
         </section>
 
-        <?php include "../utils/main_footer.html"; ?>
+        <?php include $_PHP . "utils/shortcut/footer.php"; ?>
     </body>
 </html>

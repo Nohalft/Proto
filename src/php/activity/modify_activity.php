@@ -13,6 +13,7 @@ $_SESSION["__auth__"] = $_PHP;
 require_once $_PHP . "auth/check.php";
 require_once $_PHP . "utils/user_utils.php";
 require_once $_PHP . "utils/activity_utils.php";
+require_once $_PHP . "utils/mail_utils.php";
 // ==================================================================================
 /**Variable declaration.
  * <br>
@@ -81,6 +82,12 @@ include "model/tech_modify_act.php";
                 }
                 elseif ($page_state == $state_DuplicateIssue) {
                     echo "<p>Aucune modification effectuée !</p>";
+                }
+                elseif ($add && $page_state == $state_success) {
+                    echo "<p>Participant ajouté ! Il est en attente jusqu'à ce qu'il accepte.</p>";
+                    if (!$mailSent) {
+                        echo "<p>Le mail n'a pas pu être envoyé : il verra l'invitation à sa prochaine connexion.</p>";
+                    }
                 }
                 elseif ($page_state == $state_success) {
                     echo "<p>Activité modifiée !</p>";

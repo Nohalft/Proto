@@ -162,7 +162,7 @@ if ($page_state === $state_default) {
                                                         ELSE 'infinity'::date END) >= :debut::date
                                       AND EXISTS (SELECT 1 FROM ActiviteUtilisateur au
                                                   JOIN Rattachement r ON r.utilisateur = au.utilisateur
-                                                  WHERE au.idActivite = a.idActivite AND r.structure = ANY(:ids::int[]))
+                                                  WHERE au.idActivite = a.idActivite AND au.confirme AND r.structure = ANY(:ids::int[]))
                                   GROUP BY cat.nom
                                   ORDER BY cat.nom");
             $req->execute(["ids" => $ids_pg, "debut" => $debut, "fin" => $fin]);

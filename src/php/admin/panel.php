@@ -50,6 +50,9 @@ $page_state    = $state_default;
 
                 <a class='link-1' href='user_select.php'>Trouver une fiche personnel</a>
                 <a class='link-1' href='create_user.php'>Créer un compte utilisateur</a>
+                <?php if (hasPermission($bdd, $_SESSION["username"], 302)) { ?>
+                    <a class='link-1' href='create_campaign.php'>Campagnes de saisie</a>
+                <?php } ?>
             </nav>
 
             <div class="vertical-placeholder"></div>

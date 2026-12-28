@@ -594,12 +594,13 @@ function hasImportedPublication(PDO $bdd, int $idPublication, string $user):bool
  * @param int $idPublication The publication's ID.
  * @param string $user The User's ID.
  * @param int $idLot The import creating this association.
+ * @param bool $confirmed False for a co-author, who stays pending until they accept.
  * @return void
  */
-function addPublicationAuthor(PDO $bdd, int $idPublication, string $user, int $idLot):void
+function addPublicationAuthor(PDO $bdd, int $idPublication, string $user, int $idLot, bool $confirmed = true):void
 {
-    prepareAndExecute($bdd, "INSERT INTO publicationutilisateur (idimport, utilisateur, idlot) VALUES (?, ?, ?)",
-        [$idPublication, $user, $idLot]);
+    prepareAndExecute($bdd, "INSERT INTO publicationutilisateur (idimport, utilisateur, idlot, confirme) VALUES (?, ?, ?, ?)",
+        [$idPublication, $user, $idLot, $confirmed ? "true" : "false"]);
 }
 
 // =====================================================================
@@ -609,20 +610,20 @@ function addPublicationAuthor(PDO $bdd, int $idPublication, string $user, int $i
 /**
  * Validate an import : add the new publications and associate the User with all of them (all or nothing).
  * A publication already imported by a co-author isn't added again, the User is only associated with it.
- * The co-authors of each entry are associated too, except those who already are.
+ * The co-authors of each entry are invited (pending until they accept), except those already associated.
  * @param PDO $bdd The connection to the database.
  * @param string $user The User's ID.
  * @param string $filename The name of the imported file.
  * @param array $entries The entries to import, given by analyzeEntries ('coauteurs' : only those to associate).
  * @return array The number of publications 'ajoutees' (new) and 'rattachees' (already in the database),
- *               and the number of 'coauteurs' associated.
+ *               and the 'invitations' : titles of the publications by invited co-author's ID.
  * @throws PDOException If the import failed, nothing is saved.
  */
 function addImport(PDO $bdd, string $user, string $filename, array $entries):array
 {
-    $added     = 0;
-    $linked    = 0;
-    $coAuthors = 0;
+    $added       = 0;
+    $linked      = 0;
+    $invitations = [];
 
     $bdd->beginTransaction();
     try {
@@ -657,8 +658,8 @@ function addImport(PDO $bdd, string $user, string $filename, array $entries):arr
             $alreadyLinked = getPublicationAuthors($bdd, $idPublication);
             foreach (array_keys($entry["coauteurs"]) as $coAuthor) {
                 if (!in_array($coAuthor, $alreadyLinked)) {
-                    addPublicationAuthor($bdd, $idPublication, $coAuthor, $idLot);
-                    $coAuthors++;
+                    addPublicationAuthor($bdd, $idPublication, $coAuthor, $idLot, false);
+                    $invitations[$coAuthor][] = $entry["fields"]["title"];
                 }
             }
         }
@@ -674,7 +675,7 @@ function addImport(PDO $bdd, string $user, string $filename, array $entries):arr
         $bdd->rollBack();
         throw $e;
     }
-    return ["ajoutees" => $added, "rattachees" => $linked, "coauteurs" => $coAuthors];
+    return ["ajoutees" => $added, "rattachees" => $linked, "invitations" => $invitations];
 }
 
 /**

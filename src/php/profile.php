@@ -45,6 +45,7 @@ $username = $_SESSION["username"];
 
                 <a class="link-1" href="personal_profile/view.php">Fiche personnel</a>
                 <a class="link-1" href="activity/research_activity.php">Activités</a>
+                <a class="link-1" href="activity/invitations.php">Invitations</a>
                 <a class="link-1" href="activity/catalog.php">Catalogue</a>
                 <a class="link-1" href="admin/panel.php">Panneau administratif</a> <!-- Will be moved when Admin is properly define -->
                 <a class="link-1" href="activity/report_activity.php">Rapport d'activité</a>

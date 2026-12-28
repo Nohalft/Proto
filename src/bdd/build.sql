@@ -3,7 +3,7 @@
 -- À exécuter en premier. Les données sont dans insertions.sql
 -- =====================================================================
 
-DROP TABLE IF EXISTS Attribut, FichePersonnel, RoleUtilisateur, Permission, MatriceDroit,
+DROP TABLE IF EXISTS Campagne, Attribut, FichePersonnel, RoleUtilisateur, Permission, MatriceDroit,
     Catalogue, Activite, ActiviteUtilisateur,
     Structure, Rattachement, Historique, HistoriqueQuotite,
     PublicationUtilisateur, ImportPublication, LotImport, Categorie, Type CASCADE;
@@ -102,13 +102,33 @@ CREATE TABLE Activite (
 -- Participation d'un utilisateur à une activité, avec son rôle dans cette activité
 -- (Attribut de type 'participation' : Auteur, Porteur de projet, Directeur de thèse...).
 -- idAttribut est facultatif : NULL si le rôle n'est pas précisé.
+-- Une personne ajoutée par quelqu'un d'autre est en attente (confirme = FALSE) jusqu'à ce qu'elle accepte ;
+-- si elle refuse, la ligne est supprimée.
 CREATE TABLE ActiviteUtilisateur (
     idActivite      INT     NOT NULL REFERENCES Activite,
     utilisateur     TEXT    NOT NULL REFERENCES FichePersonnel,
     idAttribut      VARCHAR(4),
     typeAttribut    VARCHAR(13) NOT NULL DEFAULT 'participation' CHECK (typeAttribut = 'participation'),
+    confirme        BOOLEAN NOT NULL DEFAULT TRUE,
+    invitePar       TEXT    REFERENCES FichePersonnel,      -- qui l'a ajoutée (NULL si elle s'est déclarée elle-même)
+    CHECK (confirme OR invitePar IS NOT NULL),
     FOREIGN KEY (idAttribut, typeAttribut) REFERENCES Attribut,
     PRIMARY KEY (idActivite, utilisateur)
+);
+
+-- ---------------------------------------------------------------------
+-- Campagnes de saisie : les activités de la période de référence sont à déclarer
+-- entre la date d'ouverture et la date de clôture (incluses).
+-- ---------------------------------------------------------------------
+CREATE TABLE Campagne (
+    idCampagne      INT     GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    periode_debut   DATE    NOT NULL,       -- période de référence
+    periode_fin     DATE    NOT NULL,
+    date_ouverture  DATE    NOT NULL,       -- la campagne devient visible par les personnels
+    date_cloture    DATE    NOT NULL,       -- dernier jour de saisie
+    auteur          TEXT    NOT NULL REFERENCES FichePersonnel(utilisateur),
+    CHECK (periode_fin >= periode_debut),
+    CHECK (date_cloture >= date_ouverture)
 );
 
 -- ---------------------------------------------------------------------
@@ -155,6 +175,7 @@ CREATE TABLE PublicationUtilisateur (
     idImport    INT     NOT NULL REFERENCES ImportPublication(idImport),
     utilisateur TEXT    NOT NULL REFERENCES FichePersonnel(utilisateur),
     idLot       INT     NOT NULL REFERENCES LotImport(idLot),   -- import qui a créé ce rattachement
+    confirme    BOOLEAN NOT NULL DEFAULT TRUE,                  -- FALSE : co-auteur invité, en attente de sa réponse
     PRIMARY KEY (idImport, utilisateur, idLot)
 );
 

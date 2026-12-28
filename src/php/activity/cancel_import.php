@@ -143,7 +143,7 @@ $liste_imports = getUserImports($bdd, $username);
                         <p class="txt-center">Vous n'avez encore validé aucun import.</p>
                     <?php } else { ?>
                         <p class="txt-center">
-                            Annuler un import retire ses publications de votre dossier et de celui des co-auteurs qu'il a rattachés.
+                            Annuler un import retire ses publications de votre dossier et de celui des co-auteurs qu'il a ajoutés.
                             Celles qu'un co-auteur a importées lui-même restent dans le sien.
                         </p>
 

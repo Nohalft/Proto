@@ -12,6 +12,7 @@ if (session_status() === PHP_SESSION_NONE) {
 $_SESSION["__auth__"] = $_PHP;
 require_once $_PHP . "auth/check.php";
 require_once $_PHP . "utils/import_publication_utils.php";
+require_once $_PHP . "utils/mail_utils.php";
 // ==================================================================================
 /**Variable declaration.
  * <br>
@@ -120,6 +121,11 @@ if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST") {
                     $bilan = addImport($bdd, $username, $_SESSION["import_preview"]["filename"], $a_importer);
                     unset($_SESSION["import_preview"]);
                     $page_state = $state_success;
+
+                    // Un seul mail par co-auteur, même pour plusieurs publications
+                    foreach ($bilan["invitations"] as $coauteur => $titres) {
+                        sendPublicationInvitation($bdd, $username, $coauteur, $titres);
+                    }
                 }
                 catch (PDOException $e) {
                     error_log($e->getMessage());
@@ -194,7 +200,7 @@ if ($apercu) {
                     echo "<p class='mp-0 msg-ok'>Import validé !</p>";
                     echo "<p class='mp-0'>Publications ajoutées : " . $bilan["ajoutees"] . "</p>";
                     echo "<p class='mp-0'>Déjà en base, rattachées à vous : " . $bilan["rattachees"] . "</p>";
-                    echo "<p class='mp-0'>Co-auteurs rattachés : " . $bilan["coauteurs"] . "</p>";
+                    echo "<p class='mp-0'>Co-auteurs invités, en attente de leur réponse : " . count($bilan["invitations"]) . "</p>";
                 } elseif ($page_state == $state_abandoned) {
                     echo "<p class='mp-0'>Prévisualisation abandonnée, rien n'a été enregistré.</p>";
                 } elseif ($page_state == $state_InvalidForm) {
@@ -289,7 +295,7 @@ if ($apercu) {
                         <p class="txt-center">
                             Les entrées en <b>erreur</b> sont exclues de l'import. Les entrées <b>à vérifier</b> sont importables
                             et cochées par défaut ; décochez celles que vous ne voulez pas importer.
-                            Les <b>co-auteurs</b> cochés seront rattachés automatiquement à la publication.
+                            Les <b>co-auteurs</b> cochés seront invités par mail à confirmer leur participation.
                         </p>
 
                         <form class="width-full" action="import_publication.php" method="post">

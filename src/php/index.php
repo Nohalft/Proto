@@ -16,14 +16,18 @@ $connected = isset($_SESSION['username']);
 
 // Campagnes de saisie ouvertes, affichées aux personnels qui déclarent des activités
 $liste_campagnes = [];
+$nb_invitations  = 0;     // Participations en attente d'une réponse de l'utilisateur
 if ($connected) {
     require_once $_PHP . "utils/bdd_connect.php";
     require_once $_PHP . "utils/user_utils.php";
     require_once $_PHP . "utils/campaign_utils.php";
+    require_once $_PHP . "utils/invitation_utils.php";
 
     if (in_array("PE", getUserRolesId($bdd, $_SESSION["username"]))) {
         $liste_campagnes = getOpenCampaigns($bdd);
     }
+    $nb_invitations = count(getActivityInvitations($bdd, $_SESSION["username"]))
+                    + count(getPublicationInvitations($bdd, $_SESSION["username"]));
 }
 // ==================================================================================
 ?>
@@ -59,6 +63,16 @@ if ($connected) {
                     $connected ? "<p>Connecté en tant que " . htmlspecialchars($_SESSION["username"]) . "</p>" : "<p>Connectez-vous</p>"
                     ?>
                 </section>
+
+                <?php if ($nb_invitations > 0) { ?>
+                    <section class="bg-color-lg flex-main-column sub-display">
+                        <h2 class="txt-center">Invitations en attente</h2>
+
+                        <p class="mp-0"><?= $nb_invitations ?> participation(s) à confirmer.</p>
+
+                        <a class="link-1 txt-center" href="activity/invitations.php">Répondre</a>
+                    </section>
+                <?php } ?>
 
                 <?php if (count($liste_campagnes) > 0) { ?>
                     <section class="bg-color-lg flex-main-column sub-display">

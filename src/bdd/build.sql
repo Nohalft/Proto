@@ -102,11 +102,16 @@ CREATE TABLE Activite (
 -- Participation d'un utilisateur à une activité, avec son rôle dans cette activité
 -- (Attribut de type 'participation' : Auteur, Porteur de projet, Directeur de thèse...).
 -- idAttribut est facultatif : NULL si le rôle n'est pas précisé.
+-- Une personne ajoutée par quelqu'un d'autre est en attente (confirme = FALSE) jusqu'à ce qu'elle accepte ;
+-- si elle refuse, la ligne est supprimée.
 CREATE TABLE ActiviteUtilisateur (
     idActivite      INT     NOT NULL REFERENCES Activite,
     utilisateur     TEXT    NOT NULL REFERENCES FichePersonnel,
     idAttribut      VARCHAR(4),
     typeAttribut    VARCHAR(13) NOT NULL DEFAULT 'participation' CHECK (typeAttribut = 'participation'),
+    confirme        BOOLEAN NOT NULL DEFAULT TRUE,
+    invitePar       TEXT    REFERENCES FichePersonnel,      -- qui l'a ajoutée (NULL si elle s'est déclarée elle-même)
+    CHECK (confirme OR invitePar IS NOT NULL),
     FOREIGN KEY (idAttribut, typeAttribut) REFERENCES Attribut,
     PRIMARY KEY (idActivite, utilisateur)
 );
@@ -170,6 +175,7 @@ CREATE TABLE PublicationUtilisateur (
     idImport    INT     NOT NULL REFERENCES ImportPublication(idImport),
     utilisateur TEXT    NOT NULL REFERENCES FichePersonnel(utilisateur),
     idLot       INT     NOT NULL REFERENCES LotImport(idLot),   -- import qui a créé ce rattachement
+    confirme    BOOLEAN NOT NULL DEFAULT TRUE,                  -- FALSE : co-auteur invité, en attente de sa réponse
     PRIMARY KEY (idImport, utilisateur, idLot)
 );
 

@@ -37,6 +37,7 @@ $add        = false;
 // Placeholders
 $activityId = null;
 $activity   = null;
+$mailSent   = false;    // Whether the invited participant was notified by mail
 // ==================================================================================
 /**
  * If value isn't equal to newValue, replace value by newValue.
@@ -140,11 +141,13 @@ elseif ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["addParticipant"]))
         $page_state = $state_EmptyInputFormat;
     } else {
         // Vérifie si l’utilisateur choisit est déjà un co-participant.
-        if (isActivityParticipant($bdd, $activityId, $coParticipant)) {
+        if (isActivityParticipant($bdd, $activityId, $coParticipant, true)) {
             $page_state = $state_error;
         } else {
-            // Associe le co-participant avec le rôle choisi
-            addActivityParticipant($bdd, $activityId, $coParticipant, $roleCoPart);
+            // Associe le co-participant avec le rôle choisi : il est en attente jusqu'à sa réponse
+            addActivityParticipant($bdd, $activityId, $coParticipant, $roleCoPart, $username);
+            $mailSent = sendActivityInvitation($bdd, $username, $coParticipant, $activity["nomactivite"],
+                getParticipationName($bdd, $roleCoPart));
             $page_state = $state_success;
         }
     }

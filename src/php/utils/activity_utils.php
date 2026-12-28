@@ -281,7 +281,7 @@ const ACTIVITY_SELECT = "SELECT a.*, t.nom AS nomtype, cat.nom AS categorie
  * Get an activity with the names of its type and category.
  * @param PDO $bdd The connection to the database.
  * @param int $idActivite The activity's ID.
- * @param string|null $user If specified, the activity is only returned if this User participates in it.
+ * @param string|null $user If specified, the activity is only returned if this User participates in it (confirmed).
  * @return array|null All the activity's columns + 'nomtype' and 'categorie', null if not found.
  */
 function getActivity(PDO $bdd, int $idActivite, ?string $user = null):?array
@@ -291,7 +291,7 @@ function getActivity(PDO $bdd, int $idActivite, ?string $user = null):?array
     } else {
         $activity = prepareAndExecute($bdd, ACTIVITY_SELECT . "
              JOIN activiteutilisateur au ON au.idactivite = a.idactivite
-             WHERE a.idactivite = ? AND au.utilisateur = ?", [$idActivite, $user])->fetch(PDO::FETCH_ASSOC);
+             WHERE a.idactivite = ? AND au.utilisateur = ? AND au.confirme", [$idActivite, $user])->fetch(PDO::FETCH_ASSOC);
     }
     return $activity === false ? null : $activity;
 }
@@ -385,7 +385,7 @@ function getUserActivities(PDO $bdd, string $user):array
          JOIN catalogue c ON c.idcatalogue = a.idcatalogue
          JOIN type t ON t.idtype = c.idtype
          JOIN categorie cat ON cat.idcategorie = c.idcategorie
-         WHERE au.utilisateur = ?
+         WHERE au.utilisateur = ? AND au.confirme
          ORDER BY a.nomactivite",
         [$user])->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -413,6 +413,7 @@ function getUserActivitiesOnPeriod(PDO $bdd, string $user, string $periodStart, 
          JOIN categorie cat ON cat.idcategorie = c.idcategorie
          LEFT JOIN attribut att ON att.idattribut = au.idattribut AND att.typeattribut = au.typeattribut
          WHERE au.utilisateur = ?
+           AND au.confirme
            AND a.date_debut <= ?
            AND (a.date_fin IS NULL OR a.date_fin >= ?)
          ORDER BY cat.nom, a.date_debut",
@@ -450,7 +451,7 @@ function searchUserActivities(PDO $bdd, string $user, string $search = "", ?int 
             JOIN categorie cat ON cat.idcategorie = c.idcategorie
             JOIN activiteutilisateur au ON au.idactivite = a.idactivite
             LEFT JOIN attribut att ON att.idattribut = au.idattribut AND att.typeattribut = au.typeattribut
-            WHERE au.utilisateur = ?";
+            WHERE au.utilisateur = ? AND au.confirme";
     $params = [$user];
 
     // Filtre : recherche dans le nom
@@ -506,12 +507,13 @@ function searchUserActivities(PDO $bdd, string $user, string $search = "", ?int 
  * @param PDO $bdd The connection to the database.
  * @param int $idActivite The activity's ID.
  * @param string $user The User's ID.
+ * @param bool $includePending Also count a User who hasn't accepted the invitation yet.
  * @return bool
  */
-function isActivityParticipant(PDO $bdd, int $idActivite, string $user):bool
+function isActivityParticipant(PDO $bdd, int $idActivite, string $user, bool $includePending = false):bool
 {
-    return prepareAndExecute($bdd, "SELECT 1 FROM activiteutilisateur WHERE idactivite = ? AND utilisateur = ?",
-        [$idActivite, $user])->fetchColumn() !== false;
+    return prepareAndExecute($bdd, "SELECT 1 FROM activiteutilisateur WHERE idactivite = ? AND utilisateur = ?"
+        . ($includePending ? "" : " AND confirme"), [$idActivite, $user])->fetchColumn() !== false;
 }
 
 /**
@@ -520,13 +522,16 @@ function isActivityParticipant(PDO $bdd, int $idActivite, string $user):bool
  * @param int $idActivite The activity's ID.
  * @param string $user The User's ID.
  * @param string|null $role The participation's ID (Attribut of type 'participation'), null if not specified.
+ * @param string|null $invitedBy The User adding this participant, who stays pending until they accept.
+ *                               Null if the User declares their own participation.
  * @return void
  */
-function addActivityParticipant(PDO $bdd, int $idActivite, string $user, ?string $role):void
+function addActivityParticipant(PDO $bdd, int $idActivite, string $user, ?string $role, ?string $invitedBy = null):void
 {
     prepareAndExecute($bdd,
-        "INSERT INTO activiteutilisateur (idactivite, utilisateur, idattribut, typeattribut) VALUES (?, ?, ?, 'participation')",
-        [$idActivite, $user, $role]);
+        "INSERT INTO activiteutilisateur (idactivite, utilisateur, idattribut, typeattribut, confirme, invitepar)
+         VALUES (?, ?, ?, 'participation', ?, ?)",
+        [$idActivite, $user, $role, $invitedBy === null ? "true" : "false", $invitedBy]);
 }
 
 /**
@@ -546,12 +551,12 @@ function getParticipationName(PDO $bdd, string $id):?string
  * Get the list of the participants of an activity.
  * @param PDO $bdd The connection to the database.
  * @param int $idActivite The activity's ID.
- * @return array The participants ('utilisateur', 'nom', 'prenom', 'role'), sorted by name.
+ * @return array The participants ('utilisateur', 'nom', 'prenom', 'role', 'confirme'), sorted by name.
  */
 function getActivityParticipants(PDO $bdd, int $idActivite):array
 {
     return prepareAndExecute($bdd,
-        "SELECT fp.utilisateur, fp.nom, fp.prenom, att.nom AS role
+        "SELECT fp.utilisateur, fp.nom, fp.prenom, att.nom AS role, au.confirme
          FROM activiteutilisateur au
          JOIN fichepersonnel fp ON fp.utilisateur = au.utilisateur
          LEFT JOIN attribut att ON att.idattribut = au.idattribut AND att.typeattribut = au.typeattribut

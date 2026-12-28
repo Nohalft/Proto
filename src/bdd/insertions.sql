@@ -361,6 +361,11 @@ FROM (VALUES
          JOIN Activite a ON a.nomActivite = v.nom_activite
          LEFT JOIN Attribut att ON att.typeAttribut = 'participation' AND att.nom = v.role;
 
+-- Invitation en attente : girard.emma a ajouté garcia.lucas, qui n'a pas encore répondu
+INSERT INTO ActiviteUtilisateur (idActivite, utilisateur, idAttribut, confirme, invitePar)
+SELECT idActivite, 'garcia.lucas', 'PAR', FALSE, 'girard.emma'
+FROM Activite WHERE nomActivite = 'Plateforme de calcul GPU';
+
 -- ---------------------------------------------------------------------
 -- 6 bis. Champs propres à l'encadrement doctoral
 --     (encadrement en %, co-directeur et son %, production scientifique, mode de financement)

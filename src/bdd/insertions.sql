@@ -9,7 +9,7 @@
 
 TRUNCATE TABLE attribut, permission, roleutilisateur, matricedroit, catalogue, structure, fichepersonnel, type, categorie,
     historique, rattachement, activite, activiteutilisateur, importpublication, lotimport,
-    publicationutilisateur RESTART IDENTITY;
+    publicationutilisateur, campagne RESTART IDENTITY;
 
 -- #####################################################################
 -- PARTIE A : DONNÉES DE RÉFÉRENCE
@@ -54,11 +54,13 @@ INSERT INTO Permission VALUES
     (102, 'Changer l''état actif d''un compte'),
     (201, 'Modifier les informations d''un membre'),
     (202, 'Modifier les rôles d''un membre'),
-    (301, 'Accéder à des fonctions admin');
+    (301, 'Accéder à des fonctions admin'),
+    (302, 'Gérer les campagnes de saisie');
 
 INSERT INTO MatriceDroit (idAttribut, idPerm) VALUES
     ('AF', 202),
     ('AF', 301),
+    ('AF', 302),
     ('GRH', 101),
     ('GRH', 102),
     ('GRH', 201),
@@ -391,6 +393,15 @@ INSERT INTO ImportPublication (typeEntree, cle, title, journal, volume, pages, y
      'Yosra Mourali and Maxime Bourgois Colin and Sondes Chaabane and Raja Fassi and Alice Ferrai and Yohan Guerrier and Dorothée Guilain and Christophe Kolski and Yoann Lebrun and Sophie Lepreux and Philippe Pudlo',
      'Serious game, Disability awareness, Interactive tabletop, Tangible interaction, User-centered design, Evaluation, Rfid',
      'This study describes a user-centered design and evaluation approach, informed by the Counterventions framework, for the serious game SG-HANDI. This serious game is developed on an interactive tabletop with tangible objects. The tabletop is equipped with RFID technology. SG-HANDI is intended for use in corporate disability awareness sessions. It uses tangible objects and multimedia content to engage participants in educational challenges and scenarios under facilitator guidance. An evaluation was conducted across 11 real-world awareness sessions involving 94 participants from various companies and 5 expert facilitators. Usability, user experience, acquisition of basic knowledge, and facilitation aspects were assessed through questionnaires, video recordings, and user feedback. Evaluation findings demonstrated overall positive outcomes, highlighting SG-HANDI''s potential as an engaging and effective disability awareness tool for corporate environments. Insights gained will inform further refinements for broader adoption.');
+
+-- ---------------------------------------------------------------------
+-- 6 quater. Campagnes de saisie : une clôturée, une ouverte et une à venir
+--           (dates calculées à partir du jour de l'insertion)
+-- ---------------------------------------------------------------------
+INSERT INTO Campagne (periode_debut, periode_fin, date_ouverture, date_cloture, auteur) VALUES
+    ('2024-01-01', '2024-12-31', CURRENT_DATE - 365, CURRENT_DATE - 335, 'admin'),
+    ('2025-01-01', '2025-12-31', CURRENT_DATE - 7,   CURRENT_DATE + 30,  'admin'),
+    ('2026-01-01', '2026-12-31', CURRENT_DATE + 60,  CURRENT_DATE + 90,  'admin');
 
 -- ---------------------------------------------------------------------
 -- 7. Vérifications rapides

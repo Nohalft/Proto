@@ -3,7 +3,7 @@
 -- À exécuter en premier. Les données sont dans insertions.sql
 -- =====================================================================
 
-DROP TABLE IF EXISTS Attribut, FichePersonnel, RoleUtilisateur, Permission, MatriceDroit,
+DROP TABLE IF EXISTS Campagne, Attribut, FichePersonnel, RoleUtilisateur, Permission, MatriceDroit,
     Catalogue, Activite, ActiviteUtilisateur,
     Structure, Rattachement, Historique, HistoriqueQuotite,
     PublicationUtilisateur, ImportPublication, LotImport, Categorie, Type CASCADE;
@@ -109,6 +109,21 @@ CREATE TABLE ActiviteUtilisateur (
     typeAttribut    VARCHAR(13) NOT NULL DEFAULT 'participation' CHECK (typeAttribut = 'participation'),
     FOREIGN KEY (idAttribut, typeAttribut) REFERENCES Attribut,
     PRIMARY KEY (idActivite, utilisateur)
+);
+
+-- ---------------------------------------------------------------------
+-- Campagnes de saisie : les activités de la période de référence sont à déclarer
+-- entre la date d'ouverture et la date de clôture (incluses).
+-- ---------------------------------------------------------------------
+CREATE TABLE Campagne (
+    idCampagne      INT     GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    periode_debut   DATE    NOT NULL,       -- période de référence
+    periode_fin     DATE    NOT NULL,
+    date_ouverture  DATE    NOT NULL,       -- la campagne devient visible par les personnels
+    date_cloture    DATE    NOT NULL,       -- dernier jour de saisie
+    auteur          TEXT    NOT NULL REFERENCES FichePersonnel(utilisateur),
+    CHECK (periode_fin >= periode_debut),
+    CHECK (date_cloture >= date_ouverture)
 );
 
 -- ---------------------------------------------------------------------

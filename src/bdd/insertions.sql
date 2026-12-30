@@ -382,25 +382,7 @@ FROM (VALUES
 WHERE a.nomActivite = v.nom_activite;
 
 -- ---------------------------------------------------------------------
--- 6 ter. Import de publications (Exemple_import.bib : une ligne du fichier = une colonne)
--- ---------------------------------------------------------------------
-INSERT INTO ImportPublication (typeEntree, cle, title, journal, volume, pages, year, issn, doi, url, author, keywords, abstract) VALUES
-    ('article',
-     'MOURALI2026103873',
-     'Designing and evaluating SG-HANDI, a serious game on an interactive tabletop with tangible objects for disability awareness in companies',
-     'International Journal of Human-Computer Studies',
-     '215',
-     '103873',
-     2026,
-     '1071-5819',
-     'https://doi.org/10.1016/j.ijhcs.2026.103873',
-     'https://www.sciencedirect.com/science/article/pii/S1071581926001485',
-     'Yosra Mourali and Maxime Bourgois Colin and Sondes Chaabane and Raja Fassi and Alice Ferrai and Yohan Guerrier and Dorothée Guilain and Christophe Kolski and Yoann Lebrun and Sophie Lepreux and Philippe Pudlo',
-     'Serious game, Disability awareness, Interactive tabletop, Tangible interaction, User-centered design, Evaluation, Rfid',
-     'This study describes a user-centered design and evaluation approach, informed by the Counterventions framework, for the serious game SG-HANDI. This serious game is developed on an interactive tabletop with tangible objects. The tabletop is equipped with RFID technology. SG-HANDI is intended for use in corporate disability awareness sessions. It uses tangible objects and multimedia content to engage participants in educational challenges and scenarios under facilitator guidance. An evaluation was conducted across 11 real-world awareness sessions involving 94 participants from various companies and 5 expert facilitators. Usability, user experience, acquisition of basic knowledge, and facilitation aspects were assessed through questionnaires, video recordings, and user feedback. Evaluation findings demonstrated overall positive outcomes, highlighting SG-HANDI''s potential as an engaging and effective disability awareness tool for corporate environments. Insights gained will inform further refinements for broader adoption.');
-
--- ---------------------------------------------------------------------
--- 6 quater. Campagnes de saisie : une clôturée, une ouverte et une à venir
+-- 6 ter. Campagnes de saisie : une clôturée, une ouverte et une à venir
 --           (dates calculées à partir du jour de l'insertion)
 -- ---------------------------------------------------------------------
 INSERT INTO Campagne (periode_debut, periode_fin, date_ouverture, date_cloture, auteur) VALUES

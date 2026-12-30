@@ -6,14 +6,14 @@
  */
 
 // ======================= À COMPLÉTER =======================
-const MAIL_ADDRESS  = "ADRESSE_GMAIL_DU_PROJET@gmail.com";
-const MAIL_PASSWORD = "MOT_DE_PASSE_D_APPLICATION";     // 16 lettres (https://myaccount.google.com/apppasswords)
+const MAIL_ADDRESS  = "labnotif@gmail.com";
+const MAIL_PASSWORD = "MOT_DE_PASSE_D_APPLICATION";     // 16 lettres
 
 // ======================= MODE TEST =========================
 // true : tous les mails arrivent à MAIL_TEST_ADDRESS au lieu de leur vrai destinataire.
 // À garder tant que la base contient les personnels fictifs de insertions.sql.
 const MAIL_TEST_MODE    = true;
-const MAIL_TEST_ADDRESS = "prenom.nom@uphf.fr";
+const MAIL_TEST_ADDRESS = "Prenom.Nom@uphf.fr";
 
 // ==================== NE PAS MODIFIER ======================
 const MAIL_HOST = "smtp.gmail.com";

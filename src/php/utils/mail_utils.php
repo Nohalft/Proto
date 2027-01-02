@@ -1,7 +1,7 @@
 <?php
 /**
  * Méthodes utilisées pour envoyer des mails depuis l'adresse Gmail du projet, avec PHPMailer.
- * (activity/modify_activity, activity/import_publication, activity/invitations)
+ * (activity/modify_activity, activity/import, activity/invitations, cron/send_reminders)
  * La configuration est dans mail_config.php (voir mail_config.example.php).
  * Un mail qui échoue ne bloque jamais la page : l'erreur est écrite dans le journal de PHP.
  *
@@ -164,4 +164,61 @@ function sendRefusal(PDO $bdd, string $author, string $user, string $name):bool
     return sendMail($bdd, $author, "Participation refusée",
         "<p>" . getMailName($bdd, $user) . " a refusé sa participation à « " . htmlspecialchars($name) . " ». "
         . "Cette personne n'y est donc pas rattachée.</p>");
+}
+
+/**
+ * Get a paragraph with a link to a page of the site.
+ * @param string $text The text before the link.
+ * @param string $page The page, from the "php" folder. Ex : "activity/reminders.php".
+ * @return string The paragraph (HTML).
+ */
+function getMailLink(string $text, string $page):string
+{
+    $url = loadMailConfig() ? SITE_URL . "/" . $page : "";
+    return "<p>$text<br><a href='$url'>$url</a></p>";
+}
+
+/**
+ * Remind a User to update their activities.
+ * @param PDO $bdd The connection to the database.
+ * @param string $user The User's ID.
+ * @return bool True if the mail was sent.
+ */
+function sendPeriodicReminder(PDO $bdd, string $user):bool
+{
+    return sendMail($bdd, $user, "Rappel : mettez à jour vos activités",
+        "<p>Pensez à saisir vos dernières activités et publications.</p>"
+        . getMailLink("Déclarer une activité :", "activity/declare_activity.php")
+        . getMailLink("Modifier ou désactiver ce rappel :", "activity/reminders.php"));
+}
+
+/**
+ * Tell a User that they haven't entered anything for too long.
+ * @param PDO $bdd The connection to the database.
+ * @param string $user The User's ID.
+ * @param int $days The number of days since the last entry.
+ * @return bool True if the mail was sent.
+ */
+function sendAbsenceReminder(PDO $bdd, string $user, int $days):bool
+{
+    return sendMail($bdd, $user, "Aucune saisie depuis " . $days . " jours",
+        "<p>Vous n'avez rien saisi depuis " . $days . " jours. Avez-vous des activités à déclarer ?</p>"
+        . getMailLink("Déclarer une activité :", "activity/declare_activity.php")
+        . getMailLink("Modifier ou désactiver ce rappel :", "activity/reminders.php"));
+}
+
+/**
+ * Remind a User of a deadline.
+ * @param PDO $bdd The connection to the database.
+ * @param string $user The User's ID.
+ * @param string $name The deadline's name.
+ * @param string $date The date of the deadline (YYYY-MM-DD).
+ * @return bool True if the mail was sent.
+ */
+function sendDeadlineReminder(PDO $bdd, string $user, string $name, string $date):bool
+{
+    $date = date("d/m/Y", strtotime($date));
+    return sendMail($bdd, $user, "Échéance le " . $date . " : " . $name,
+        "<p>L'échéance « " . htmlspecialchars($name) . " » arrive le <b>" . $date . "</b>.</p>"
+        . getMailLink("Voir vos échéances :", "activity/reminders.php"));
 }

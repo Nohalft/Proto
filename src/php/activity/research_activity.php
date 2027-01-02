@@ -13,6 +13,7 @@ $_SESSION["__auth__"] = $_PHP;
 require_once $_PHP . "auth/model/check.php";
 require_once $_PHP . "utils/user_utils.php";
 require_once $_PHP . "utils/activity_utils.php";
+require_once $_PHP . "utils/campaign_utils.php";
 // ==================================================================================
 /**Variable declaration.
  * <br>
@@ -293,6 +294,9 @@ function displayDate($date): string
     
                         <?php include "./view/activity.php";?>
     
+                        <?php if (isActivityFrozen($bdd, $activityId)) { ?>
+                            <p class="txt-center">Cette période est gelée : il n'est plus possible de modifier l'activité.</p>
+                        <?php } else { ?>
                         <div class="d-flex">
                             <div class="vertical-placeholder"></div>
     
@@ -316,6 +320,7 @@ function displayDate($date): string
     
                             <div class="vertical-placeholder"></div>
                         </div>
+                        <?php } ?>
     
                         <div class="horizontal-placeholder"></div>
                     </article>

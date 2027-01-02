@@ -14,6 +14,7 @@ require_once $_PHP . "auth/model/check.php";
 require_once $_PHP . "utils/user_utils.php";
 require_once $_PHP . "utils/activity_utils.php";
 require_once $_PHP . "utils/mail_utils.php";
+require_once $_PHP . "utils/campaign_utils.php";
 // ==================================================================================
 /**Variable declaration.
  * <br>
@@ -30,6 +31,7 @@ $page_state = $state_default;
 // Advanced page state
 $state_EmptyInputFormat= -2;    // Nothing was sent by the form
 $state_DuplicateIssue  = -3;    // Nothing was changed in the form
+$state_frozen          = -4;    // The activity belongs to a frozen period
 
 // Rough data used to define information used in the file.
 $username  = $_SESSION["username"];
@@ -83,6 +85,9 @@ include "model/tech_modify_act.php";
                 }
                 elseif ($page_state == $state_DuplicateIssue) {
                     echo "<p>Aucune modification effectuée !</p>";
+                }
+                elseif ($page_state == $state_frozen) {
+                    echo "<p>Cette période est gelée : il n'est plus possible de modifier l'activité.</p>";
                 }
                 elseif ($add && $page_state == $state_success) {
                     echo "<p>Participant ajouté ! Il est en attente jusqu'à ce qu'il accepte.</p>";

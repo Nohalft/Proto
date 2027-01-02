@@ -45,6 +45,7 @@ $availableMembers= getUsersNotInActivity($bdd, $activityId);
                     <th>Nom</th>
                     <th>Prenom</th>
                     <th>Role</th>
+                    <th>État</th>
                 </tr>
             </thead>
 
@@ -54,6 +55,7 @@ $availableMembers= getUsersNotInActivity($bdd, $activityId);
                         <td><?= htmlspecialchars($p["nom"]) ?></td>
                         <td><?= htmlspecialchars($p["prenom"]) ?></td>
                         <td><?= htmlspecialchars($p["role"] ?? "Rôle non renseigné") ?></td>
+                        <td><?= $p["confirme"] ? "Confirmé" : "En attente" ?></td>
                     </tr>
                 </tbody>
             <?php endforeach; ?>

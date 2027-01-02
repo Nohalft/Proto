@@ -29,6 +29,7 @@ $state_declared_default = 2;    // When the first form was filled
 $state_declared_complet = 3;    // When the second form was filled
 $state_EmptyInputFormat = -2;   // Nothing was sent by the form or a mandatory row wasn't filled
 $state_duplicateIssue   = -3;   // The new activity is a duplicate of an existing activity
+$state_frozen           = -4;   // The dates of the activity belong to a frozen period
 
 // Placeholders
 $activity = null;
@@ -55,7 +56,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         // Ajout de l'activité et association de l'utilisateur avec son rôle (tout ou rien).
         $bdd->beginTransaction();
         try {
-            $activity = addActivity($bdd, $idCatalogue, trim($_POST["activityName"] ?? ""), $startDate, $endDate,
+            if ($idCatalogue !== null && isPeriodFrozen($bdd, $idCatalogue, $startDate, $endDate))
+                $page_state = $state_frozen;
+            else
+                $activity = addActivity($bdd, $idCatalogue, trim($_POST["activityName"] ?? ""), $startDate, $endDate,
                 $supervisionRatio, $coDirectorName, $coDirectorRatio, $scientificProductions, $additionalInfo);
             if ($activity)
                 addActivityParticipant($bdd, (int) $activity['idactivite'], $username, $participationRole);

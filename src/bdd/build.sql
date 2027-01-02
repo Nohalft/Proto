@@ -3,7 +3,7 @@
 -- À exécuter en premier. Les données sont dans insertions.sql
 -- =====================================================================
 
-DROP TABLE IF EXISTS Campagne, Attribut, FichePersonnel, RoleUtilisateur, Permission, MatriceDroit,
+DROP TABLE IF EXISTS Campagne, Rappel, Echeance, Attribut, FichePersonnel, RoleUtilisateur, Permission, MatriceDroit,
     Catalogue, Activite, ActiviteUtilisateur,
     Structure, Rattachement, Historique, HistoriqueQuotite,
     PublicationUtilisateur, ImportPublication, LotImport, Categorie, Type CASCADE;
@@ -111,6 +111,7 @@ CREATE TABLE ActiviteUtilisateur (
     typeAttribut    VARCHAR(13) NOT NULL DEFAULT 'participation' CHECK (typeAttribut = 'participation'),
     confirme        BOOLEAN NOT NULL DEFAULT TRUE,
     invitePar       TEXT    REFERENCES FichePersonnel,      -- qui l'a ajoutée (NULL si elle s'est déclarée elle-même)
+    date_ajout      TIMESTAMP NOT NULL DEFAULT NOW(),       -- date de la saisie
     CHECK (confirme OR invitePar IS NOT NULL),
     FOREIGN KEY (idAttribut, typeAttribut) REFERENCES Attribut,
     PRIMARY KEY (idActivite, utilisateur)
@@ -127,8 +128,37 @@ CREATE TABLE Campagne (
     date_ouverture  DATE    NOT NULL,       -- la campagne devient visible par les personnels
     date_cloture    DATE    NOT NULL,       -- dernier jour de saisie
     auteur          TEXT    NOT NULL REFERENCES FichePersonnel(utilisateur),
+    date_gel        TIMESTAMP,              -- NULL tant que la campagne n'est pas gelée ; ensuite, les données
+    gelePar         TEXT    REFERENCES FichePersonnel(utilisateur),     -- de la période ne sont plus modifiables
     CHECK (periode_fin >= periode_debut),
-    CHECK (date_cloture >= date_ouverture)
+    CHECK (date_cloture >= date_ouverture),
+    CHECK ((date_gel IS NULL) = (gelePar IS NULL))
+);
+
+-- ---------------------------------------------------------------------
+-- Rappels envoyés par mail (voir php/cron/send_reminders.php)
+-- ---------------------------------------------------------------------
+-- Une ligne par personne ayant paramétré un rappel. Durées en jours, NULL = rappel désactivé.
+CREATE TABLE Rappel (
+    utilisateur         TEXT PRIMARY KEY REFERENCES FichePersonnel(utilisateur),
+    frequence           INT CHECK (frequence BETWEEN 1 AND 365),    -- rappel périodique
+    frequence_depuis    DATE,       -- dernier rappel envoyé (ou jour du paramétrage)
+    absence             INT CHECK (absence BETWEEN 1 AND 365),      -- durée maximum sans saisie
+    absence_depuis      DATE,       -- jour du paramétrage, utilisé si la personne n'a encore rien saisi
+    absence_relance     DATE,       -- dernière relance envoyée
+    CHECK ((frequence IS NULL) = (frequence_depuis IS NULL)),
+    CHECK ((absence IS NULL) = (absence_depuis IS NULL))
+);
+
+-- Échéances personnelles, par exemple la date de retour d'un appel à projets
+CREATE TABLE Echeance (
+    idEcheance      INT     GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    utilisateur     TEXT    NOT NULL REFERENCES FichePersonnel(utilisateur),
+    nom             TEXT    NOT NULL,
+    date_echeance   DATE    NOT NULL,
+    date_rappel     DATE    NOT NULL,
+    envoye          TIMESTAMP,              -- NULL tant que le rappel n'est pas envoyé
+    CHECK (date_rappel <= date_echeance)
 );
 
 -- ---------------------------------------------------------------------

@@ -13,6 +13,7 @@ $_SESSION["__auth__"] = $_PHP;
 require_once $_PHP . "auth/model/check.php";
 require_once $_PHP . "utils/invitation_utils.php";
 require_once $_PHP . "utils/mail_utils.php";
+require_once $_PHP . "utils/campaign_utils.php";
 // ==================================================================================
 /**Variable declaration.
  * <br>
@@ -28,6 +29,7 @@ $page_state    = $state_default;
 
 // Advanced page state
 $state_refused = 2;     // L'invitation a été refusée
+$state_frozen  = -2;    // La période est gelée : on ne peut plus accepter
 
 // Rough data used to define information used in the file.
 $username = $_SESSION["username"];
@@ -41,7 +43,9 @@ if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST") {
     $type = $_POST["type"] ?? "";
     $page_state = $state_error;
 
-    if (isset($_POST["accepter"])) {
+    if (isset($_POST["accepter"]) && ($type == "publication" ? isPublicationFrozen($bdd, $id) : isActivityFrozen($bdd, $id))) {
+        $page_state = $state_frozen;
+    } elseif (isset($_POST["accepter"])) {
         $accepte = $type == "publication" ? acceptPublicationInvitation($bdd, $username, $id)
                                           : acceptActivityInvitation($bdd, $username, $id);
         if ($accepte) {
@@ -108,6 +112,8 @@ $titres = ["activite" => "Activités", "publication" => "Publications"];
                     echo "<p class='mp-0'>Participation confirmée !</p>";
                 } elseif ($page_state == $state_refused) {
                     echo "<p class='mp-0'>Participation refusée. La personne qui vous a ajouté en est informée.</p>";
+                } elseif ($page_state == $state_frozen) {
+                    echo "<p class='mp-0'>Cette période est gelée : il n'est plus possible d'accepter. Vous pouvez seulement refuser.</p>";
                 } elseif ($page_state == $state_error) {
                     echo "<p class='mp-0'>Cette invitation n'existe plus.</p>";
                 } else {

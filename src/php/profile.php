@@ -12,6 +12,7 @@ require_once $_PHP . "auth/model/check.php";
 require_once $_PHP . "utils/user_utils.php";
 require_once $_PHP . "utils/campaign_utils.php";
 require_once $_PHP . "utils/invitation_utils.php";
+require_once $_PHP . "utils/reminder_utils.php";
 // ==================================================================================
 /** @var $bdd PDO */
 
@@ -25,10 +26,22 @@ if (hasPermission($bdd, $username, 101)) {
 // Campagnes de saisie ouvertes, affichées aux personnels qui déclarent des activités
 $liste_campagnes = [];
 $nb_invitations  = 0;     // Participations en attente d'une réponse de l'utilisateur
+$rappels_absents = [];    // Rappels que l'utilisateur n'a pas encore paramétrés
 // ==================================================================================
 
 if (in_array("PE", getUserRolesId($bdd, $username))) {
     $liste_campagnes = getOpenCampaigns($bdd);
+
+    $rappels = getReminderSettings($bdd, $username);
+    if ($rappels["frequence"] === null) {
+        $rappels_absents[] = "une fréquence de rappel, pour penser à saisir vos activités";
+    }
+    if ($rappels["absence"] === null) {
+        $rappels_absents[] = "une durée maximum sans saisie";
+    }
+    if (count(getUserDeadlines($bdd, $username)) == 0) {
+        $rappels_absents[] = "une échéance et sa date de rappel";
+    }
 }
 $nb_invitations = count(getActivityInvitations($bdd, $username)) + count(getPublicationInvitations($bdd, $username));
 // ==================================================================================
@@ -63,6 +76,7 @@ $nb_invitations = count(getActivityInvitations($bdd, $username)) + count(getPubl
 
                 <a class="link-1" href="personal_profile/view.php">Fiche personnel</a>
                 <a class="link-1" href="activity/invitations.php" >Invitations</a>
+                <a class="link-1" href="activity/reminders.php">Rappels</a>
                 <a class="link-1" href="activity/research_activity.php">Activités</a>
                 <a class="link-1" href="activity/catalog.php">Catalogue</a>
                 <?php if ($isAdmin) { ?>
@@ -102,6 +116,22 @@ $nb_invitations = count(getActivityInvitations($bdd, $username)) + count(getPubl
                         <h2 class="txt-center">Aucune invitations en attente</h2>
                     <?php } ?>
                 </section>
+
+                <?php if (count($rappels_absents) > 0) { ?>
+                    <section class="bg-color-lg flex-main-column sub-display">
+                        <h2 class="txt-center">Recevoir des rappels par mail</h2>
+
+                        <p class="mp-0">Vous pouvez paramétrer :</p>
+
+                        <ul>
+                            <?php foreach ($rappels_absents as $rappel) { ?>
+                                <li><?= $rappel ?></li>
+                            <?php } ?>
+                        </ul>
+
+                        <a class="link-1 txt-center" href="activity/reminders.php">Paramétrer</a>
+                    </section>
+                <?php } ?>
             </section>
 
             <div class="vertical-placeholder"></div>

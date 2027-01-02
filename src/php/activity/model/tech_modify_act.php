@@ -28,6 +28,7 @@ $state_error   = -1;    // Skill issue
 // Advanced page state
 $state_EmptyInputFormat= -2;    // Nothing was sent by the form or all the required field weren't filled
 $state_DuplicateIssue  = -3;    // Nothing was changed in the form
+$state_frozen          = -4;    // The activity belongs to a frozen period
 
 // Rough data used to define information used in the file.
 $oldValue   = "Anciennes valeurs modifiées : ";
@@ -76,9 +77,15 @@ if (isset($_POST["action"])) {
 }
 
 /**
+ * The activities of a frozen period can't be modified anymore (fields and participants).
+ */
+if ($activity && isActivityFrozen($bdd, $activityId)) {
+    $page_state = $state_frozen;
+}
+/**
  * This part manage the modification of an activity.
  */
-if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["modifyActivity"])) {
+elseif ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["modifyActivity"])) {
     if ($activity) {
         // Par défaut, chaque variable conserve sa valeur actuelle en base de données
         $activityName= $activity["nomactivite"];
@@ -108,6 +115,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["modifyActivity"])) {
             $page_state = $state_EmptyInputFormat;
         elseif ($oldValue == "Anciennes valeurs modifiées : ")
             $page_state = $state_DuplicateIssue;
+        elseif (isPeriodFrozen($bdd, $activity["idcatalogue"], $startDate, $endDate))
+            $page_state = $state_frozen;    // Les nouvelles dates placeraient l'activité dans une période gelée
         else {
             // Mise à jour de l'activité
             updateActivity($bdd, $activityId, $activityName, $startDate, $endDate,

@@ -7,6 +7,7 @@
  */
 require_once __DIR__ . "/bdd_connect.php";
 require_once __DIR__ . "/general_utils.php";
+require_once __DIR__ . "/campaign_utils.php";
 
 const MAX_BIB_SIZE = 5 * 1024 * 1024;   // 5 Mo
 const MAX_ENTRIES  = 2000;              // Limite de la prévisualisation
@@ -374,6 +375,9 @@ function analyzeEntries(PDO $bdd, string $user, array $entries):array
         if ($title === "") {
             $issues[] = ["error", "Titre manquant (champ obligatoire)."];
         }
+        if (isYearFrozen($bdd, $entry["fields"]["year"] ?? "")) {
+            $issues[] = ["error", "Les données de l'année " . $entry["fields"]["year"] . " sont gelées : import impossible."];
+        }
         if ($known && $known["importee"]) {
             $issues[] = ["error", "Doublon : vous avez déjà importé cette publication."];
         }
@@ -703,12 +707,16 @@ function getUserImports(PDO $bdd, string $user):array
  * @param string $user The User's ID, who can only cancel their own imports.
  * @param int $idLot The import's ID.
  * @return array|null The number of publications 'supprimees' and 'conservees',
- *                    null if the import doesn't exist, belongs to someone else or is already canceled.
+ *                    null if the import doesn't exist, belongs to someone else, is already canceled
+ *                    or contains publications of a frozen period (see isImportFrozen).
  * @throws PDOException If the cancellation failed, nothing is changed.
  */
 function cancelImport(PDO $bdd, string $user, int $idLot):?array
 {
     $deleted = 0;
+    if (isImportFrozen($bdd, $idLot)) {
+        return null;
+    }
 
     $bdd->beginTransaction();
     try {

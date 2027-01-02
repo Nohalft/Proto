@@ -9,7 +9,7 @@
 
 TRUNCATE TABLE attribut, permission, roleutilisateur, matricedroit, catalogue, structure, fichepersonnel, type, categorie,
     historique, rattachement, activite, activiteutilisateur, importpublication, lotimport,
-    publicationutilisateur, campagne RESTART IDENTITY;
+    publicationutilisateur, campagne, rappel, echeance RESTART IDENTITY;
 
 -- #####################################################################
 -- PARTIE A : DONNÉES DE RÉFÉRENCE
@@ -389,6 +389,17 @@ INSERT INTO Campagne (periode_debut, periode_fin, date_ouverture, date_cloture, 
     ('2024-01-01', '2024-12-31', CURRENT_DATE - 365, CURRENT_DATE - 335, 'admin'),
     ('2025-01-01', '2025-12-31', CURRENT_DATE - 7,   CURRENT_DATE + 30,  'admin'),
     ('2026-01-01', '2026-12-31', CURRENT_DATE + 60,  CURRENT_DATE + 90,  'admin');
+
+-- ---------------------------------------------------------------------
+-- 6 quater. Rappels : garcia.lucas a un rappel périodique et une échéance à envoyer aujourd'hui.
+--           Les autres personnels n'ont rien paramétré.
+-- ---------------------------------------------------------------------
+INSERT INTO Rappel (utilisateur, frequence, frequence_depuis) VALUES
+    ('garcia.lucas', 30, CURRENT_DATE - 30);
+
+INSERT INTO Echeance (utilisateur, nom, date_echeance, date_rappel) VALUES
+    ('garcia.lucas', 'Retour de l''appel à projets ANR', CURRENT_DATE + 15, CURRENT_DATE),
+    ('garcia.lucas', 'Dépôt du dossier Région',          CURRENT_DATE + 60, CURRENT_DATE + 45);
 
 -- ---------------------------------------------------------------------
 -- 7. Vérifications rapides

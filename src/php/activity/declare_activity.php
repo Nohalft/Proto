@@ -13,6 +13,7 @@ $_SESSION["__auth__"] = $_PHP;
 require_once $_PHP . "auth/model/check.php";
 require_once $_PHP . "utils/user_utils.php";
 require_once $_PHP . "utils/activity_utils.php";
+require_once $_PHP . "utils/campaign_utils.php";
 // ==================================================================================
 /**Variable declaration.
  * <br>
@@ -29,6 +30,7 @@ $page_state = $state_default;
 // Advanced page state
 $state_declared_default = 2;    // When the first form was filled
 $state_declared_complet = 3;    // When the second form was filled
+$state_frozen           = -4;   // The dates of the activity belong to a frozen period
 
 // Rough data used to define information used in the file.
 $username   = $_SESSION["username"];
@@ -69,6 +71,9 @@ include "model/tech_declare_act.php";
                 <?php }
                 elseif ($page_state == $state_error) { ?>
                     <p>Erreur lors de la déclaration</p>
+                <?php }
+                elseif ($page_state == $state_frozen) { ?>
+                    <p>Cette période est gelée : il n'est plus possible d'y déclarer une activité.</p>
                 <?php }
                 elseif ($page_state < 0) { ?>
                     <p>Erreur</p>

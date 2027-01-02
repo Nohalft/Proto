@@ -33,6 +33,7 @@ $state_error   = -1;    // Skill issue
 $state_InvalidForm   = -2;    // Le formulaire a expiré
 $state_notValidated  = -11;   // L'import à annuler n'a pas encore été validé
 $state_notCancellable= -12;   // L'import n'existe pas ou a déjà été annulé
+$state_frozen        = -13;   // L'import contient des publications d'une période gelée
 // ==================================================================================
 
 if (isset($_POST["action"]) && $_POST["action"] === "cancel") {
@@ -40,6 +41,12 @@ if (isset($_POST["action"]) && $_POST["action"] === "cancel") {
     if (!hash_equals($csrf, (string)($_POST["csrf"] ?? ""))) {
         $page_state = $state_InvalidForm;
         $error_message = "Le formulaire a expiré.";
+    }
+
+    // Import contenant des publications d'une période gelée : impossible
+    elseif (isset($_POST["annuler_import"]) && isImportFrozen($bdd, (int)$_POST["annuler_import"])) {
+        $page_state = $state_frozen;
+        $error_message = "Cet import contient des publications d'une période gelée : il ne peut plus être annulé.";
     }
 
     // Annulation d'un import validé

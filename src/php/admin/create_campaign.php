@@ -1,6 +1,6 @@
 <?php
 // ==================================================================================
-// Page for the creation of a campaign (campagne de saisie).
+// Page for the creation and the freeze of the campaigns (campagnes de saisie).
 // ==================================================================================
 
 // Relative path to the PHP file, used as a reference within the website pages.
@@ -35,6 +35,9 @@ $page_state    = $state_default;
 $state_EmptyInputFormat= -2;    // Une date est manquante ou invalide
 $state_InvalidPeriod   = -3;    // La période de référence se termine avant son début
 $state_InvalidClosing  = -4;    // La clôture est avant l'ouverture
+$state_frozen          = 2;     // La campagne a été gelée
+$state_tooEarly        = -5;    // La campagne à geler n'est pas arrivée à sa date de clôture
+$state_notFreezable    = -6;    // La campagne à geler n'existe pas ou est déjà gelée
 
 // Rough data used to define information used in the file.
 $username = $_SESSION["username"];
@@ -80,6 +83,9 @@ if (isset($_SERVER["REQUEST_METHOD"]) && $_SERVER["REQUEST_METHOD"] == "POST" &&
     $page_state = $state_success;
 }
 
+// Gel d'une campagne clôturée
+include "model/tech_freeze_campaign.php";
+
 // ---------------------------------------------------------------------
 // 2. Liste des campagnes
 // ---------------------------------------------------------------------
@@ -117,8 +123,14 @@ $liste_campagnes = getCampaigns($bdd);
                     echo "<p class='mp-0'>La fin de la période de référence doit être après son début.</p>";
                 } elseif ($page_state == $state_InvalidClosing) {
                     echo "<p class='mp-0'>La date de clôture doit être après la date d'ouverture.</p>";
+                } elseif ($page_state == $state_frozen) {
+                    echo "<p class='mp-0'>Campagne gelée ! Les données de sa période ne sont plus modifiables.</p>";
+                } elseif ($page_state == $state_tooEarly) {
+                    echo "<p class='mp-0'>Il est trop tôt pour geler cette campagne : sa date de clôture n'est pas atteinte.</p>";
+                } elseif ($page_state == $state_notFreezable) {
+                    echo "<p class='mp-0'>Cette campagne n'existe pas ou est déjà gelée.</p>";
                 } elseif ($page_state == $state_error) {
-                    echo "<p class='mp-0'>Erreur de la base de données : la campagne n'a pas été créée.</p>";
+                    echo "<p class='mp-0'>Erreur de la base de données : rien n'a été modifié.</p>";
                 }
                 ?>
             </nav>
@@ -193,6 +205,7 @@ $liste_campagnes = getCampaigns($bdd);
                                     <th>Ouverture</th>
                                     <th>Clôture</th>
                                     <th>État</th>
+                                    <th>Action</th>
                                 </tr>
                             </thead>
 
@@ -206,6 +219,16 @@ $liste_campagnes = getCampaigns($bdd);
                                         <td><?= date("d/m/Y", strtotime($campagne["date_ouverture"])) ?></td>
                                         <td><?= date("d/m/Y", strtotime($campagne["date_cloture"])) ?></td>
                                         <td><?= $campagne["etat"] ?></td>
+                                        <td>
+                                            <?php if ($campagne["date_gel"] == null) { ?>
+                                                <form action="create_campaign.php" method="post"
+                                                      onsubmit="return confirm('Geler cette campagne ? Les données de sa période ne seront plus modifiables.');">
+                                                    <button class="link-2" type="submit" name="geler_campagne" value="<?= $campagne["idcampagne"] ?>">Geler</button>
+                                                </form>
+                                            <?php } else { ?>
+                                                Gelée le <?= date("d/m/Y", strtotime($campagne["date_gel"])) ?>
+                                            <?php } ?>
+                                        </td>
                                     </tr>
                                 <?php } ?>
                             </tbody>

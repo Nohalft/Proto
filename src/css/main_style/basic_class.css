@@ -22,11 +22,15 @@
 /* Text class
 /* ================================================================================== */
 /* Text alignement */
-.txt-center { text-align: center            !important; }
+.txt-center{ text-align: center             !important; }
 
-.txt-left { text-align: left                !important; }
+.txt-left  { text-align: left               !important; }
 
 .txt-right { text-align: right              !important; }
+
+.txt-top   { vertical-align: top            !important; }
+
+.txt-bottom{ vertical-align: bottom         !important; }
 
 /* Text color */
 .txt-color-wh { color: rgb(255, 255, 255)   !important; }
@@ -121,6 +125,8 @@
 .padding-b-10 { padding: 0 0 10px 0; }
 
 .padding-l-10 { padding: 0 0 0 10px; }
+
+.padding-l-25 { padding: 0 0 0 25px; }
 /* ================================================================================== */
 /* Placeholder class
 /* ================================================================================== */

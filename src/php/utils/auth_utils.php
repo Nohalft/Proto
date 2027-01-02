@@ -5,7 +5,8 @@
  */
 require_once __DIR__ . "/bdd_connect.php";
 
-/**
+/**@deprecated since it's only used in login.php it was moved in {@see auth/model/tech_login.php}<br>
+ *
  * Get the hashed password of a User.
  * @param PDO $bdd The connection to the database.
  * @param string $userid The User's ID.

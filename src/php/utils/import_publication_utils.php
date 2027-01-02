@@ -332,7 +332,7 @@ function findCoAuthors(array $users, string $authors):array
 // =====================================================================
 
 /**
- * Analyse the entries of a file, compared to the current content of the database.
+ * Analyze the entries of a file, compared to the current content of the database.
  * Each entry receives :
  *  - 'issues' : list of [level, message], where the level is
  *      'error' (the entry can't be imported), 'warning' (to be checked) or 'info' (simple remark),
@@ -679,10 +679,10 @@ function addImport(PDO $bdd, string $user, string $filename, array $entries):arr
 }
 
 /**
- * Get all the validated imports of a User (including the cancelled ones), from the newest to the oldest.
+ * Get all the validated imports of a User (including the canceled ones), from the newest to the oldest.
  * @param PDO $bdd The connection to the database.
  * @param string $user The User's ID.
- * @return array The imports ('idlot', 'fichier', 'nbpublications', 'date_import', 'date_annulation' : null if not cancelled).
+ * @return array The imports ('idlot', 'fichier', 'nbpublications', 'date_import', 'date_annulation' : null if not canceled).
  */
 function getUserImports(PDO $bdd, string $user):array
 {
@@ -703,7 +703,7 @@ function getUserImports(PDO $bdd, string $user):array
  * @param string $user The User's ID, who can only cancel their own imports.
  * @param int $idLot The import's ID.
  * @return array|null The number of publications 'supprimees' and 'conservees',
- *                    null if the import doesn't exist, belongs to someone else or is already cancelled.
+ *                    null if the import doesn't exist, belongs to someone else or is already canceled.
  * @throws PDOException If the cancellation failed, nothing is changed.
  */
 function cancelImport(PDO $bdd, string $user, int $idLot):?array

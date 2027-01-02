@@ -17,6 +17,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
  * <br><br>
  * Other variables:
  * @var $username string The user's ID (its username).
+ * @var $mailSent boolean Whether the invited participant was notified by mail.
  */
 
 // Basic page state
@@ -37,7 +38,6 @@ $add        = false;
 // Placeholders
 $activityId = null;
 $activity   = null;
-$mailSent   = false;    // Whether the invited participant was notified by mail
 // ==================================================================================
 /**
  * If value isn't equal to newValue, replace value by newValue.

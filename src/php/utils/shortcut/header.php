@@ -33,7 +33,7 @@ $connected = isset($_SESSION['username'])
 
     <div class="d-flex flex-right width-quarter padding-10">
         <?php if ($connected) { ?>
-            <a class="link-1" href="<?=$_PHP . "auth/logout.php"?>">Se déconnecter</a>
+            <a class="link-1" href="<?=$_PHP . "auth/model/logout.php"?>">Se déconnecter</a>
         <?php } ?>
     </div>
 </header>

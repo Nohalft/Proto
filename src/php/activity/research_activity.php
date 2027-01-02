@@ -10,7 +10,7 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 $_SESSION["__auth__"] = $_PHP;
-require_once $_PHP . "auth/check.php";
+require_once $_PHP . "auth/model/check.php";
 require_once $_PHP . "utils/user_utils.php";
 require_once $_PHP . "utils/activity_utils.php";
 // ==================================================================================
@@ -130,8 +130,9 @@ function displayDate($date): string
             <nav id="side-menu" class="d-flex flex-left flex-column">
                 <h2 class="txt-center">Navigation</h2>
     
-                <a class='link-1' href='declare_activity.php'>Déclarer une activité</a>
-                <a class='link-1' href='research_activity.php'>Réinitialiser la recherche</a>
+                <a class='link-1' href="declare_activity.php">Déclarer une activité</a>
+                <a class="link-1" href="report_activity.php" >Rapport d'activité</a>
+                <a class="link-1" href="import.php"          >Import publication</a>
     
                 <h2 class="txt-center">Informations</h2>
     
@@ -239,6 +240,10 @@ function displayDate($date): string
                             <button class="link-2" type="submit">Rechercher</button>
 
                             <div class="vertical-placeholder"></div>
+
+                            <a class="link-2 txt-center" href="research_activity.php">Réinitialiser la recherche</a>
+
+                            <div class="vertical-placeholder"></div>
                         </div>
                     </form>
     
@@ -253,22 +258,22 @@ function displayDate($date): string
                         <p>Aucune activité ne correspond aux critères recherchés.</p>
                     <?php else: ?>
                         <table class="vertical-placeholder">
-                            <tr>
-                                <th class="bg-color-mg">Nom</th>
-                                <th class="bg-color-mg">Type</th>
-                                <th class="bg-color-mg">Début</th>
-                                <th class="bg-color-mg">Fin</th>
-                                <th class="bg-color-mg">Statut</th>
-                                <th class="bg-color-mg">Mon rôle</th>
+                            <tr class="bg-color-mg">
+                                <th>Nom</th>
+                                <th>Type</th>
+                                <th>Début</th>
+                                <th>Fin</th>
+                                <th>Statut</th>
+                                <th>Mon rôle</th>
                             </tr>
                             <?php foreach ($liste_activites as $act): ?>
-                                <tr>
-                                    <td class="bg-color-wh"><?= htmlspecialchars($act["nomactivite"]) ?></td>
-                                    <td class="bg-color-wh"><?= htmlspecialchars($act["nomtype"]) ?></td>
-                                    <td class="bg-color-wh"><?= displayDate($act["date_debut"]) ?></td>
-                                    <td class="bg-color-wh"><?= displayDate($act["date_fin"]) ?></td>
-                                    <td class="bg-color-wh"><?= htmlspecialchars($act["statut"]) ?></td>
-                                    <td class="bg-color-wh"><?= htmlspecialchars($act["role"] ?? "Non renseigné") ?></td>
+                                <tr class="bg-color-wh">
+                                    <td><?= htmlspecialchars($act["nomactivite"]) ?></td>
+                                    <td><?= htmlspecialchars($act["nomtype"]) ?></td>
+                                    <td><?= displayDate($act["date_debut"]) ?></td>
+                                    <td><?= displayDate($act["date_fin"]) ?></td>
+                                    <td><?= htmlspecialchars($act["statut"]) ?></td>
+                                    <td><?= htmlspecialchars($act["role"] ?? "Non renseigné") ?></td>
                                     <th></th>
                                     <td class="button-space">
                                         <a class="link-2" href="<?= htmlspecialchars($baseLink . "&id_activite=" . $act["idactivite"]) ?>">Voir</a>

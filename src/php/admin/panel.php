@@ -10,7 +10,7 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 $_SESSION["__auth__"] = $_PHP;
-require_once $_PHP . "auth/check.php";
+require_once $_PHP . "auth/model/check.php";
 // ==================================================================================
 /**Variable declaration.
  * <br>
@@ -50,9 +50,6 @@ $page_state    = $state_default;
 
                 <a class='link-1' href='user_select.php'>Trouver une fiche personnel</a>
                 <a class='link-1' href='create_user.php'>Créer un compte utilisateur</a>
-                <?php if (hasPermission($bdd, $_SESSION["username"], 302)) { ?>
-                    <a class='link-1' href='create_campaign.php'>Campagnes de saisie</a>
-                <?php } ?>
             </nav>
 
             <div class="vertical-placeholder"></div>

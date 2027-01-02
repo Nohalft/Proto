@@ -6,7 +6,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
 
 session_start();
 $_SESSION["__auth__"] = "../";
-require_once __DIR__ . "/../auth/check.php";
+require_once __DIR__ . "/../auth/model/check.php";
 
 require_once "../utils/bdd_connect.php";
 require_once "../utils/user_utils.php";

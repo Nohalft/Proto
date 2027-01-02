@@ -10,7 +10,7 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 $_SESSION["__auth__"] = $_PHP;
-require_once $_PHP . "auth/check.php";
+require_once $_PHP . "auth/model/check.php";
 require_once $_PHP . "utils/user_utils.php";
 require_once $_PHP . "utils/activity_utils.php";
 require_once $_PHP . "utils/personal_profile_utils.php";
@@ -381,76 +381,75 @@ function latexEscape($texte): string
                         <h2>Synthèse</h2>
                         <table>
                             <thead>
-                                <tr>
-                                    <th class="bg-color-mg">Catégorie</th>
-                                    <th class="bg-color-mg">Nombre d'activités</th>
+                                <tr class="bg-color-mg">
+                                    <th>Catégorie</th>
+                                    <th>Nombre d'activités</th>
                                 </tr>
                             </thead>
         
                             <tbody>
                                 <?php foreach ($nb_par_categorie as $nom_categorie => $nombre): ?>
-                                    <tr>
-                                        <td class="bg-color-wh"><?= htmlspecialchars($nom_categorie) ?></td>
-                                        <td class="bg-color-wh"><?= $nombre ?></td>
+                                    <tr class="bg-color-wh">
+                                        <td><?= htmlspecialchars($nom_categorie) ?></td>
+                                        <td><?= $nombre ?></td>
                                     </tr>
                                 <?php endforeach; ?>
-                                <tr>
-                                    <td class="bg-color-wh"><strong>Total</strong></td>
-                                    <td class="bg-color-wh"><strong><?= count($liste_activites) ?></strong></td>
+                                <tr class="bg-color-wh">
+                                    <td><strong>Total</strong></td>
+                                    <td><strong><?= count($liste_activites) ?></strong></td>
                                 </tr>
                             </tbody>
                         </table>
         
                         <!-- Détail : un tableau par catégorie -->
                         <h2>Détail des activités</h2>
-        
-                        <?php
-                        $categorie_courante = "";
-                        foreach ($liste_activites as $act) {
-                            // On ouvre un nouveau tableau à chaque changement de catégorie
-                            if ($act["categorie"] != $categorie_courante) {
-                                $categorie_courante = $act["categorie"];
-                                echo "<h3>$categorie_courante</h3>";
-                            }
-                            ?>
+
                             <table>
                                 <thead>
-                                    <tr>
-                                        <th class="bg-color-mg">Activité</th>
-                                        <th class="bg-color-mg">Type</th>
-                                        <th class="bg-color-mg">Début</th>
-                                        <th class="bg-color-mg">Fin</th>
-                                        <th class="bg-color-mg">Mon rôle</th>
-                                        <th class="bg-color-mg">Précisions</th>
+                                    <tr class="bg-color-mg">
+                                        <th>Activité</th>
+                                        <th>Type</th>
+                                        <th>Début</th>
+                                        <th>Fin</th>
+                                        <th>Mon rôle</th>
+                                        <th>Précisions</th>
                                     </tr>
                                 </thead>
-        
-                                <tbody>
-                                    <tr>
-                                        <td class="bg-color-wh"><?= htmlspecialchars($act["nomactivite"]) ?></td>
-                                        <td class="bg-color-wh"><?= htmlspecialchars($act["nomtype"]) ?></td>
-                                        <td class="bg-color-wh"><?= displayDate($act["date_debut"]) ?></td>
-                                        <td class="bg-color-wh"><?= displayDate($act["date_fin"]) ?></td>
-                                        <td class="border-reg"><?= htmlspecialchars($act["role"] ?? "Non renseigné") ?></td>
-                                        <td class="bg-color-wh">
-                                            <?php if (!is_null($act["tauxencadrement"])): ?>
-                                                Encadrement : <?= htmlspecialchars($act["tauxencadrement"]) ?>%<br>
-                                            <?php endif; ?>
-                                            <?php if (!empty($act["nomcodirecteur"])): ?>
-                                                Co-directeur : <?= htmlspecialchars($act["nomcodirecteur"]) ?>
-                                                (<?= htmlspecialchars($act["tauxcodirecteur"] ?? "0") ?>%)<br>
-                                            <?php endif; ?>
-                                            <?php if (!empty($act["modefinancement"])): ?>
-                                                <?= htmlspecialchars($act["modefinancement"]) ?><br>
-                                            <?php endif; ?>
-                                            <?php if (!empty($act["productionscientifique"])): ?>
-                                                <?= nl2br(htmlspecialchars($act["productionscientifique"])) ?>
-                                            <?php endif; ?>
-                                        </td class="border-reg">
-                                    </tr>
-                                </tbody>
+                                <?php
+                                $categorie_courante = "";
+                                foreach ($liste_activites as $act) {
+                                // On ouvre un nouveau tableau à chaque changement de catégorie
+                                if ($act["categorie"] != $categorie_courante) {
+                                    $categorie_courante = $act["categorie"];
+                                    echo "<h3>$categorie_courante</h3>";
+                                }
+                                ?>
+                                    <tbody>
+                                        <tr class="bg-color-wh txt-top">
+                                            <td><?= htmlspecialchars($act["nomactivite"]) ?></td>
+                                            <td><?= htmlspecialchars($act["nomtype"]) ?></td>
+                                            <td><?= displayDate($act["date_debut"]) ?></td>
+                                            <td><?= displayDate($act["date_fin"]) ?></td>
+                                            <td class="border-reg"><?= htmlspecialchars($act["role"] ?? "Non renseigné") ?></td>
+                                            <td>
+                                                <?php if (!is_null($act["tauxencadrement"])): ?>
+                                                    Encadrement : <?= htmlspecialchars($act["tauxencadrement"]) ?>%<br>
+                                                <?php endif; ?>
+                                                <?php if (!empty($act["nomcodirecteur"])): ?>
+                                                    Co-directeur : <?= htmlspecialchars($act["nomcodirecteur"]) ?>
+                                                    (<?= htmlspecialchars($act["tauxcodirecteur"] ?? "0") ?>%)<br>
+                                                <?php endif; ?>
+                                                <?php if (!empty($act["modefinancement"])): ?>
+                                                    <?= htmlspecialchars($act["modefinancement"]) ?><br>
+                                                <?php endif; ?>
+                                                <?php if (!empty($act["productionscientifique"])): ?>
+                                                    <?= nl2br(htmlspecialchars($act["productionscientifique"])) ?>
+                                                <?php endif; ?>
+                                            </td class="border-reg">
+                                        </tr>
+                                    </tbody>
+                                <?php } ?>
                             </table>
-                        <?php } ?>
         
                         <div class="horizontal-placeholder"></div>
         

@@ -8,11 +8,29 @@ $_PHP = "./";
 
 session_start();
 $_SESSION["__auth__"] = $_PHP;
-require_once $_PHP . "auth/check.php";
+require_once $_PHP . "auth/model/check.php";
+require_once $_PHP . "utils/user_utils.php";
+require_once $_PHP . "utils/campaign_utils.php";
+require_once $_PHP . "utils/invitation_utils.php";
 // ==================================================================================
 /** @var $bdd PDO */
 
-$username = $_SESSION["username"];
+$username= $_SESSION["username"];
+$isAdmin = false;
+
+if (hasPermission($bdd, $username, 101)) {
+    $isAdmin = true;
+}
+
+// Campagnes de saisie ouvertes, affichées aux personnels qui déclarent des activités
+$liste_campagnes = [];
+$nb_invitations  = 0;     // Participations en attente d'une réponse de l'utilisateur
+// ==================================================================================
+
+if (in_array("PE", getUserRolesId($bdd, $username))) {
+    $liste_campagnes = getOpenCampaigns($bdd);
+}
+$nb_invitations = count(getActivityInvitations($bdd, $username)) + count(getPublicationInvitations($bdd, $username));
 // ==================================================================================
 ?>
 <!DOCTYPE html>
@@ -31,7 +49,7 @@ $username = $_SESSION["username"];
             </div>
 
             <div class="d-flex flex-right width-quarter padding-10">
-                <a class="link-1" href="./auth/logout.php">Se déconnecter</a>
+                <a class="link-1" href="./auth/model/logout.php">Se déconnecter</a>
             </div>
         </header>
 
@@ -44,20 +62,46 @@ $username = $_SESSION["username"];
                 <h2 class="txt-center">Navigation</h2>
 
                 <a class="link-1" href="personal_profile/view.php">Fiche personnel</a>
+                <a class="link-1" href="activity/invitations.php" >Invitations</a>
                 <a class="link-1" href="activity/research_activity.php">Activités</a>
-                <a class="link-1" href="activity/invitations.php">Invitations</a>
                 <a class="link-1" href="activity/catalog.php">Catalogue</a>
-                <a class="link-1" href="admin/panel.php">Panneau administratif</a> <!-- Will be moved when Admin is properly define -->
-                <a class="link-1" href="activity/report_activity.php">Rapport d'activité</a>
-                <a class="link-1" href="activity/import_publication.php">Import publication</a>
+                <?php if ($isAdmin) { ?>
+                    <a class="link-1" href="admin/panel.php">Panneau administratif</a>
+                <?php } ?>
             </nav>
 
             <div class="vertical-placeholder"></div>
 
             <section id="display" class="flex-main-column">
-                <article class="bg-color-lg flex-main-column sub-display">
-                    <p>Identifiant : <?=htmlspecialchars($username)?></p>
-                </article>
+                <section class="bg-color-lg flex-main-column sub-display">
+                    <?php if (count($liste_campagnes) > 0) { ?>
+                        <h2 class="txt-center">Campagne de saisie en cours</h2>
+
+                        <?php foreach ($liste_campagnes as $campagne) { ?>
+                            <p class="mp-0">
+                                Déclarez vos activités du <?= date("d/m/Y", strtotime($campagne["periode_debut"])) ?>
+                                au <?= date("d/m/Y", strtotime($campagne["periode_fin"])) ?>
+                                jusqu'au <b><?= date("d/m/Y", strtotime($campagne["date_cloture"])) ?></b> inclus.
+                            </p>
+                        <?php } ?>
+
+                        <a class="link-1 txt-center" href="activity/declare_activity.php">Déclarer une activité</a>
+                    <?php } else { ?>
+                        <h2 class="txt-center">Aucune campagne de saisie en cours</h2>
+                    <?php } ?>
+                </section>
+
+                <section class="bg-color-lg flex-main-column sub-display">
+                    <?php if ($nb_invitations > 0) { ?>
+                        <h2 class="txt-center">Invitations en attente</h2>
+
+                        <p class="mp-0"><?= $nb_invitations ?> participation(s) à confirmer.</p>
+
+                        <a class="link-1 txt-center" href="activity/invitations.php">Répondre</a>
+                    <?php } else { ?>
+                        <h2 class="txt-center">Aucune invitations en attente</h2>
+                    <?php } ?>
+                </section>
             </section>
 
             <div class="vertical-placeholder"></div>

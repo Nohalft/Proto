@@ -46,3 +46,8 @@ th, td {
 li {
     margin-bottom: 2px;
 }
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+}

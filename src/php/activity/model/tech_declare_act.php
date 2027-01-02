@@ -49,8 +49,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $supervisionRatio     = !empty($_POST["supervisionRatio"]) ? (int)$_POST["supervisionRatio"]  : null;
         $coDirectorRatio      = !empty($_POST["coDirectorRatio"])  ? (int)$_POST["coDirectorRatio"]   : null;
         $participationRole    = !empty($_POST["participationRole"])? trim($_POST["participationRole"]): null;
-        $additionalInfo       = !empty($_POST["supervisionRatio"]) ? trim($_POST["additionalInfo"])   : null;
-        $scientificProductions= !empty($_POST["supervisionRatio"]) ? trim($_POST["scientificProductions"]) : null;
+        $additionalInfo       = !empty($_POST["additionalInfo"]) ? trim($_POST["additionalInfo"])   : null;
+        $scientificProductions= !empty($_POST["scientificProductions"]) ? trim($_POST["scientificProductions"]) : null;
 
         // Ajout de l'activité et association de l'utilisateur avec son rôle (tout ou rien).
         $bdd->beginTransaction();
@@ -81,6 +81,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     }
     if ($page_state == $state_success) {
         header("Location: ./research_activity.php?id_activite=" . $activity['idactivite']);
+        exit;
     }
 }
 // ==================================================================================

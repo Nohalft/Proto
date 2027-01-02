@@ -16,7 +16,7 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 $_SESSION["__auth__"] = $_PHP;
-require_once $_PHP . "auth/check.php";
+require_once $_PHP . "auth/model/check.php";
 // ==================================================================================
 /**Variable declaration.
  * <br>
@@ -162,7 +162,7 @@ if ($page_state === $state_default) {
                                                         ELSE 'infinity'::date END) >= :debut::date
                                       AND EXISTS (SELECT 1 FROM ActiviteUtilisateur au
                                                   JOIN Rattachement r ON r.utilisateur = au.utilisateur
-                                                  WHERE au.idActivite = a.idActivite AND au.confirme AND r.structure = ANY(:ids::int[]))
+                                                  WHERE au.idActivite = a.idActivite AND r.structure = ANY(:ids::int[]))
                                   GROUP BY cat.nom
                                   ORDER BY cat.nom");
             $req->execute(["ids" => $ids_pg, "debut" => $debut, "fin" => $fin]);
@@ -266,23 +266,23 @@ if ($page_state === $state_default) {
                         <div class="flex-main-row">
                             <section class="d-flex flex-center flex-column">
                                 <h3 class="txt-center">Effectifs par statut</h3>
-                                <table>
+                                <table class="bg-color-mg">
                                     <thead>
                                         <tr>
-                                            <th class="bg-color-mg">Statut</th>
-                                            <th class="bg-color-mg">Effectif</th>
+                                            <th>Statut</th>
+                                            <th>Effectif</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         <?php foreach ($effectifs as $statut => $nb) { ?>
-                                            <tr>
-                                                <td class="bg-color-wh"><?= htmlspecialchars($statut) ?></td>
-                                                <td class="bg-color-wh txt-center"><?= $nb ?></td>
+                                            <tr class="bg-color-wh">
+                                                <td><?= htmlspecialchars($statut) ?></td>
+                                                <td class="txt-center"><?= $nb ?></td>
                                             </tr>
                                         <?php } ?>
-                                        <tr>
-                                            <th class="bg-color-wh">Total</th>
-                                            <th class="bg-color-wh"><?= array_sum($effectifs) ?></th>
+                                        <tr class="bg-color-wh">
+                                            <th>Total</th>
+                                            <th><?= array_sum($effectifs) ?></th>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -312,22 +312,22 @@ if ($page_state === $state_default) {
                                 <h3 class="txt-center">Volumes d'activité par catégorie</h3>
                                 <table>
                                     <thead>
-                                        <tr>
-                                            <th class="bg-color-mg">Catégorie</th>
-                                            <th class="bg-color-mg">Activités</th>
+                                        <tr class="bg-color-mg">
+                                            <th>Catégorie</th>
+                                            <th>Activités</th>
                                         </tr>
                                     </thead>
 
                                     <tbody>
                                         <?php foreach ($volumes as $categorie => $nb) { ?>
-                                            <tr>
-                                                <td class="bg-color-wh"><?= htmlspecialchars($categorie) ?></td>
-                                                <td class="bg-color-wh txt-center"><?= $nb ?></td>
+                                            <tr class="bg-color-wh">
+                                                <td><?= htmlspecialchars($categorie) ?></td>
+                                                <td class="txt-center"><?= $nb ?></td>
                                             </tr>
                                         <?php } ?>
-                                        <tr>
-                                            <th class="bg-color-wh">Total</th>
-                                            <th class="bg-color-wh"><?= array_sum($volumes) ?></th>
+                                        <tr class="bg-color-wh">
+                                            <th>Total</th>
+                                            <th><?= array_sum($volumes) ?></th>
                                         </tr>
                                     </tbody>
                                 </table>

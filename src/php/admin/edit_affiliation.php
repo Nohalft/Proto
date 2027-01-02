@@ -10,7 +10,7 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 $_SESSION["__auth__"] = $_PHP;
-require_once $_PHP . "auth/check.php";
+require_once $_PHP . "auth/model/check.php";
 require_once $_PHP . "utils/update_utils.php";
 require_once $_PHP . "utils/user_utils.php";
 require_once $_PHP . "utils/admin_utils.php";

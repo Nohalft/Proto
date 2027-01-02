@@ -10,7 +10,7 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 $_SESSION["__auth__"] = $_PHP;
-require_once $_PHP . "auth/check.php";
+require_once $_PHP . "auth/model/check.php";
 require_once $_PHP . "utils/user_utils.php";
 require_once $_PHP . "utils/campaign_utils.php";
 // ==================================================================================
@@ -188,24 +188,24 @@ $liste_campagnes = getCampaigns($bdd);
                     <?php } else { ?>
                         <table class="width-full">
                             <thead>
-                                <tr>
-                                    <th class="bg-color-mg">Période de référence</th>
-                                    <th class="bg-color-mg">Ouverture</th>
-                                    <th class="bg-color-mg">Clôture</th>
-                                    <th class="bg-color-mg">État</th>
+                                <tr class="bg-color-mg">
+                                    <th>Période de référence</th>
+                                    <th>Ouverture</th>
+                                    <th>Clôture</th>
+                                    <th>État</th>
                                 </tr>
                             </thead>
 
                             <tbody>
                                 <?php foreach ($liste_campagnes as $campagne) { ?>
-                                    <tr>
-                                        <td class="bg-color-wh">
+                                    <tr class="bg-color-wh">
+                                        <td>
                                             Du <?= date("d/m/Y", strtotime($campagne["periode_debut"])) ?>
                                             au <?= date("d/m/Y", strtotime($campagne["periode_fin"])) ?>
                                         </td>
-                                        <td class="bg-color-wh"><?= date("d/m/Y", strtotime($campagne["date_ouverture"])) ?></td>
-                                        <td class="bg-color-wh"><?= date("d/m/Y", strtotime($campagne["date_cloture"])) ?></td>
-                                        <td class="bg-color-wh"><?= $campagne["etat"] ?></td>
+                                        <td><?= date("d/m/Y", strtotime($campagne["date_ouverture"])) ?></td>
+                                        <td><?= date("d/m/Y", strtotime($campagne["date_cloture"])) ?></td>
+                                        <td><?= $campagne["etat"] ?></td>
                                     </tr>
                                 <?php } ?>
                             </tbody>

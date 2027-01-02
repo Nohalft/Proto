@@ -1,29 +1,10 @@
-/* Styles de la page d'import de publications (php/admin/import_publication.php) */
+/* ================================================================================== */
+/* CSS related to the import page HTML ids and class
+/* ================================================================================== */
+
 .table-wrap {
-    overflow-x: auto;
-    width: 100%;
+    /*overflow-x: auto;*/
 }
-table.import {
-    border-collapse: collapse;
-    width: 100%;
-    font-size: 0.9em;
-}
-
-table.import th, table.import td {
-    border: 1px solid gray;
-    padding: 4px 6px;
-    text-align: left;
-    vertical-align: top;
-}
-
-table.import th { background-color: rgb(200, 200, 200); }
-
-table.import tr.row-error td {
-    background-color: rgb(253, 232, 232);
-    color: rgb(110, 110, 110);
-}
-
-table.import tr.row-warning td {background-color: rgb(255, 247, 224); }
 
 .badge {
     display: inline-block;
@@ -52,10 +33,6 @@ table.import tr.row-warning td {background-color: rgb(255, 247, 224); }
 
 .lvl-info { color: rgb(90, 90, 90); }
 
-ul.issues {
-    margin: 0;
-    padding-left: 18px;
-}
 
 .msg-error { color: rgb(190, 30, 30); }
 

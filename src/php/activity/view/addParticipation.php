@@ -41,21 +41,19 @@ $availableMembers= getUsersNotInActivity($bdd, $activityId);
     <section class="bottom-splitter width-full">
         <table class="width-full">
             <thead>
-                <tr>
-                    <th class="bg-color-mg width-quarter">Nom</th>
-                    <th class="bg-color-mg width-quarter">Prenom</th>
-                    <th class="bg-color-mg width-quarter">Role</th>
-                    <th class="bg-color-mg width-quarter">État</th>
+                <tr class="bg-color-mg width-quarter">
+                    <th>Nom</th>
+                    <th>Prenom</th>
+                    <th>Role</th>
                 </tr>
             </thead>
 
             <?php foreach ($participants as $p): ?>
                 <tbody>
-                    <tr>
-                        <td class="bg-color-wh"><?= htmlspecialchars($p["nom"]) ?></td>
-                        <td class="bg-color-wh"><?= htmlspecialchars($p["prenom"]) ?></td>
-                        <td class="bg-color-wh"><?= htmlspecialchars($p["role"] ?? "Rôle non renseigné") ?></td>
-                        <td class="bg-color-wh"><?= $p["confirme"] ? "Confirmé" : "En attente" ?></td>
+                    <tr class="bg-color-wh">
+                        <td><?= htmlspecialchars($p["nom"]) ?></td>
+                        <td><?= htmlspecialchars($p["prenom"]) ?></td>
+                        <td><?= htmlspecialchars($p["role"] ?? "Rôle non renseigné") ?></td>
                     </tr>
                 </tbody>
             <?php endforeach; ?>

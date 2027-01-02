@@ -13,7 +13,7 @@ $_PHP = "../";
 
 session_start();
 $_SESSION["__auth__"] = $_PHP;
-require_once $_PHP . "auth/check.php";
+require_once $_PHP . "auth/model/check.php";
 
 // If not connected redirect to the login page
 if (!isset($_SESSION["username"])) {

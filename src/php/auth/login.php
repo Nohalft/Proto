@@ -20,7 +20,7 @@ if (isset($_SESSION["username"])) {
 require_once $_PHP . "utils/bdd_connect.php";
 require_once $_PHP . "utils/update_utils.php";
 require_once $_PHP . "utils/user_utils.php";
-require_once $_PHP . "utils/auth_utils.php";
+//require_once $_PHP . "utils/auth_utils.php";
 // ==================================================================================
 /**Variable declaration.
  * <br>
@@ -41,31 +41,10 @@ $username = $_COOKIE['username'] ?? "";
 $incorrect= false;
 $isLogIn  = true;
 // ==================================================================================
-
-//Page preload logic
-if (($_SERVER["REQUEST_METHOD"]??"") == "POST") {
-    //Authentification logic (if user and password exist and not empty)
-    $username = trim($_POST["username"]??"");
-    $password = trim($_POST["password"]??"");
-
-    // Le mdp hasher de l’utilisateur.
-    $hashedPassword = getUserHashedPassword($bdd, $username);
-
-    if ($username && $password && $hashedPassword) {
-        //Existing account
-        if (userActivated($bdd, $username) && password_verify($password, $hashedPassword)) {
-            session_regenerate_id(true);
-            $_SESSION["username"] = $username;
-            setCookie("username", $username, time() + (86400 * 30), "./");
-
-            header("Location: ../index.php");
-            exit;
-        } else $incorrect = true;
-    } else $incorrect = true;
-}
+// Load the file in charge of the logic of this page
+include "model/tech_login.php"
 // ==================================================================================
 ?>
-
 <!DOCTYPE html>
 <html lang="fr">
     <head>
@@ -81,41 +60,7 @@ if (($_SERVER["REQUEST_METHOD"]??"") == "POST") {
 
         <section id="main" class="flex-main-row">
             <div id="left-section" class="flex-main-row">
-                <form class="width-full padding-25" action="login.php" method="post">
-                    <div class="flex-main-column form-fields">
-                        <h3 class>
-                            <span>Entrez votre identifiant et votre mot de passe.</span>
-                        </h3>
-
-                        <div>
-                            <label class="login-form">
-                                Identifiant :
-                                <input id="username" type="text" name="username" required value="<?=$username?>">
-                            </label>
-
-                            <label class="login-form">
-                                Mot de passe :
-                                <input id="password" type="password" name="password" required>
-                            </label>
-                        </div>
-                    </div>
-
-                    <div class="horizontal-placeholder"></div>
-
-                    <div class="d-flex">
-                        <div class="vertical-placeholder"></div>
-
-                        <button class="link-2" type="submit">Se connecter</button>
-
-                        <div class="vertical-placeholder"></div>
-                    </div><br>
-
-                    <div class="horizontal-placeholder"></div>
-
-                    <?php
-                        if ($incorrect) echo "Identifiant ou mot de passe incorrect";
-                    ?>
-                </form>
+                <?php include "./view/login_form.php" ?>
             </div>
 
             <div id="right-section" class="d-flex flex-row flex-right"></div>
